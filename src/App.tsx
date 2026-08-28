@@ -1,4 +1,3 @@
-import React from 'react';
 import { MapPin, FolderPlus, Sparkles, Navigation } from 'lucide-react';
 import { usePlaceStore } from './store/usePlaceStore';
 
@@ -8,7 +7,7 @@ export default function App() {
 
   return (
     <div style={{ padding: '2rem', maxWidth: '1000px', margin: '0 auto' }}>
-      <header style={{ marginBottom: '2rem', borderBottom: '1px solid #334155', pb: '1rem' }}>
+      <header style={{ marginBottom: '2rem', borderBottom: '1px solid #334155', paddingBottom: '1rem' }}>
         <h1 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#3b82f6' }}>
           <Navigation /> Travel Scrap & AI Planner
         </h1>
