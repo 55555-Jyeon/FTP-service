@@ -80,7 +80,9 @@ async function fetchDayLegs(
     body: JSON.stringify({
       coordinates,
       radiuses: coordinates.map(() => SNAP_RADIUS_M),
-      instructions: false,
+      // 구간별 시간(segments)은 instructions가 켜져 있어야 응답에 들어온다. 경로 선은 쓰지 않아 뺀다
+      instructions: true,
+      geometry: false,
     }),
     signal,
   });
