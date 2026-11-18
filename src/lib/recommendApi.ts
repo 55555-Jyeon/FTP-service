@@ -9,6 +9,7 @@ export interface RecommendRequest {
 export type RecommendResultType =
   | { status: 'ok'; plan: unknown }
   | { status: 'not-configured' }
+  | { status: 'rate-limited' }
   | { status: 'error'; message: string };
 
 export function buildRecommendRequest(
@@ -31,7 +32,7 @@ export function buildRecommendRequest(
   };
 }
 
-/** /api/recommend 호출. 서버에 AI 키가 없으면 not-configured, 그 외 실패는 error */
+/** /api/recommend 호출. 서버에 AI 키가 없으면 not-configured, 무료 한도 초과는 rate-limited, 그 외 실패는 error */
 export async function requestAiPlan(body: RecommendRequest, signal?: AbortSignal): Promise<RecommendResultType> {
   try {
     const res = await fetch('/api/recommend', {
@@ -41,6 +42,7 @@ export async function requestAiPlan(body: RecommendRequest, signal?: AbortSignal
       signal,
     });
     if (res.status === 501) return { status: 'not-configured' };
+    if (res.status === 429) return { status: 'rate-limited' };
     if (!res.ok) return { status: 'error', message: `AI 응답 실패 (${res.status})` };
     const json = (await res.json()) as { plan?: unknown };
     return { status: 'ok', plan: json.plan };

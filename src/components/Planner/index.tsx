@@ -11,11 +11,12 @@ interface PlannerProps {
   folder: Folder;
 }
 
-type AiStatusType = 'idle' | 'loading' | 'applied' | 'not-configured' | 'error' | 'invalid';
+type AiStatusType = 'idle' | 'loading' | 'applied' | 'not-configured' | 'rate-limited' | 'error' | 'invalid';
 
 const AI_MESSAGES: Record<Exclude<AiStatusType, 'idle' | 'applied'>, string> = {
   loading: 'AI가 일정을 다듬는 중이에요…',
   'not-configured': 'AI가 아직 연결되지 않아 거리 기반으로 묶은 일정이에요.',
+  'rate-limited': 'AI 무료 사용량을 잠시 다 써서 거리 기반으로 묶은 일정이에요. 잠시 후 다시 추천받아 보세요.',
   error: 'AI 응답을 받지 못해 거리 기반으로 묶은 일정을 보여 드려요.',
   invalid: 'AI 응답이 올바르지 않아 거리 기반으로 묶은 일정을 보여 드려요.',
 };

@@ -15,8 +15,10 @@ npm run build
 ## 배포 (Vercel)
 
 - `api/recommend.ts`가 AI 보강을 담당하는 서버리스 함수다.
-- Vercel 환경 변수에 `OPENAI_API_KEY`를 넣으면 AI 보강이 켜진다. 모델은 `OPENAI_MODEL`(기본 `gpt-4o-mini`)로 바꿀 수 있다.
-- 키가 없으면 API가 501을 돌려주고, 화면은 거리 기반 일정만 보여 준다.
+- AI는 Google Gemini **무료 등급**을 쓴다. Google AI Studio(aistudio.google.com)에서 카드 등록 없이 API 키를 발급받는다.
+  결제 수단을 연결하지 않으면 과금되지 않는다(무료 등급 입력 데이터는 Google 서비스 개선에 쓰일 수 있음).
+- Vercel 환경 변수에 `GEMINI_API_KEY`를 넣고 재배포하면 AI 보강이 켜진다. 모델은 `GEMINI_MODEL`(기본 `gemini-3.5-flash-lite`)로 바꿀 수 있다.
+- 키가 없으면 API가 501, 무료 한도를 넘으면 429를 돌려주고, 화면은 거리 기반 일정을 보여 준다.
 
 ## 구조
 

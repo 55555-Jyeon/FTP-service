@@ -1,5 +1,7 @@
-// Vercel Serverless Function — AI 일정 보강
-// API 키는 Vercel 환경 변수(OPENAI_API_KEY, 선택 OPENAI_MODEL)에만 둔다.
+// Vercel Serverless Function — AI 일정 보강 (Google Gemini 무료 등급)
+// API 키는 Vercel 환경 변수(GEMINI_API_KEY, 선택 GEMINI_MODEL)에만 둔다.
+// 키는 Google AI Studio에서 카드 등록 없이 발급한다. 결제 수단을 연결하지 않으면 과금되지 않고,
+// 무료 한도를 넘으면 429가 나며 화면은 거리 기반 일정으로 대체한다.
 // 응답 검증(모든 장소가 한 번씩 들어 있는지)은 클라이언트의 mergeAiPlan이 한다.
 
 interface DraftPlace {
@@ -16,8 +18,8 @@ interface RecommendBody {
   draft?: unknown;
 }
 
-const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
-const DEFAULT_MODEL = 'gpt-4o-mini';
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const MAX_PLACES = 60;
 const TIMEOUT_MS = 25_000;
 
@@ -27,8 +29,28 @@ const SYSTEM_PROMPT = `당신은 여행 일정 플래너입니다. 사용자가 
 - 모든 장소 id를 정확히 한 번씩 사용합니다. 새 장소를 만들지 않습니다.
 - 동선이 크게 늘지 않는 선에서 식사 시간대(음식점·카페 배치), 관광지 성격을 고려해 순서나 일자를 조정해도 됩니다.
 - 각 일자에 짧은 테마(20자 이내)와 실용적인 팁 최대 2개(각 60자 이내)를 한국어로 씁니다.
-반드시 아래 JSON 형식으로만 답합니다:
-{"summary": "전체 일정 한 줄 요약", "days": [{"day": 1, "theme": "...", "tips": ["..."], "placeIds": ["..."]}]}`;
+- summary는 전체 일정 한 줄 요약입니다.`;
+
+const RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    summary: { type: 'string' },
+    days: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          day: { type: 'integer' },
+          theme: { type: 'string' },
+          tips: { type: 'array', items: { type: 'string' } },
+          placeIds: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['day', 'theme', 'placeIds'],
+      },
+    },
+  },
+  required: ['summary', 'days'],
+};
 
 function parseDraft(draft: unknown): { day: number; places: DraftPlace[] }[] | null {
   if (!Array.isArray(draft) || draft.length === 0 || draft.length > 7) return null;
@@ -59,12 +81,23 @@ function parseBody(raw: unknown): RecommendBody {
   }
 }
 
+/** 응답 후보의 text 파트를 이어 붙인다 (파트가 여러 개로 나뉠 수 있음) */
+function extractText(data: any): string | null {
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return null;
+  const text = parts
+    .map((part: any) => (typeof part?.text === 'string' ? part.text : ''))
+    .join('')
+    .trim();
+  return text || null;
+}
+
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return res.status(501).json({ error: 'AI_NOT_CONFIGURED' });
   }
@@ -81,31 +114,36 @@ export default async function handler(req: any, res: any) {
     draft,
   });
 
+  const model = encodeURIComponent(process.env.GEMINI_MODEL || DEFAULT_MODEL);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const aiRes = await fetch(OPENAI_URL, {
+    const aiRes = await fetch(`${GEMINI_URL}/${model}:generateContent`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || DEFAULT_MODEL,
-        temperature: 0.4,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: userContent },
-        ],
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents: [{ role: 'user', parts: [{ text: userContent }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseJsonSchema: RESPONSE_SCHEMA,
+        },
       }),
       signal: controller.signal,
     });
 
+    if (aiRes.status === 429) {
+      return res.status(429).json({ error: 'AI_RATE_LIMITED' });
+    }
     if (!aiRes.ok) {
       return res.status(502).json({ error: 'AI_UPSTREAM_ERROR', status: aiRes.status });
     }
-    const data: any = await aiRes.json();
-    const content = data?.choices?.[0]?.message?.content;
-    const plan = typeof content === 'string' ? JSON.parse(content) : null;
-    return res.status(200).json({ plan });
+
+    const text = extractText(await aiRes.json());
+    if (!text) {
+      return res.status(502).json({ error: 'AI_EMPTY_RESPONSE' });
+    }
+    return res.status(200).json({ plan: JSON.parse(text) });
   } catch (error: any) {
     const timedOut = error?.name === 'AbortError';
     return res.status(timedOut ? 504 : 500).json({ error: timedOut ? 'AI_TIMEOUT' : 'AI_FAILED' });

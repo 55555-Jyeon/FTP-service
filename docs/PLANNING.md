@@ -44,7 +44,9 @@
 
 ### 5-2. AI 보강 규칙 (F6)
 
-- API 키는 서버 환경 변수(`OPENAI_API_KEY`, 선택 `OPENAI_MODEL`)에만 둔다. 브라우저에 노출하지 않는다.
+- **유료 API는 쓰지 않는다.** Google Gemini 무료 등급(AI Studio 키, 결제 수단 미연결)만 쓴다.
+- API 키는 서버 환경 변수(`GEMINI_API_KEY`, 선택 `GEMINI_MODEL`)에만 둔다. 브라우저에 노출하지 않는다.
+- 무료 한도를 넘으면(429) 거리 기반 초안을 보여 주고 "잠시 후 다시" 안내를 띄운다.
 - 서버는 거리 기반 초안을 AI에게 함께 넘기고, AI 응답을 검증한다. 모든 장소가 정확히 한 번씩 들어 있을 때만 AI의 순서를 쓰고, 아니면 초안 순서에 테마·팁만 붙인다.
 - 키가 없으면 `501`을 돌려주고, 화면은 "거리 기반 추천" 표시와 함께 초안을 보여 준다.
 
@@ -64,7 +66,7 @@
 | 프론트 | Vite + React 18 + TS + Sass(CSS Modules) + Zustand(persist) | |
 | 장소 검색 | OpenStreetMap Nominatim | 키 불필요. 정책상 자동완성 금지 → 엔터/버튼으로만 검색, 초당 1회 이하 |
 | 서버 | Vercel Serverless Function (`api/recommend.ts`) | AI 호출 전용 |
-| AI | OpenAI Chat Completions(JSON 응답) | 호출 함수 하나로 분리해 다른 제공자로 바꾸기 쉽게 |
+| AI | Google Gemini `generateContent` 무료 등급(JSON 스키마 응답, 기본 `gemini-3.5-flash-lite`) | 과금 없음. 무료 등급 입력은 Google 서비스 개선에 쓰일 수 있음 |
 | 길찾기 | 구글 지도 URL(`maps/dir/?api=1`) | 키 불필요, 경유지 최대 9개 |
 | 테스트 | Vitest | 동선 묶기·검증 순수 함수 위주 |
 
@@ -79,5 +81,5 @@
 
 ## 9. 결정 필요 사항
 
-- AI 제공자: 현재 OpenAI로 구현(템플릿 TODO 기준). Gemini·Claude 등으로 바꿀지
-- Vercel 환경 변수에 `OPENAI_API_KEY` 등록 여부 (등록 전까지는 거리 기반 추천만 동작)
+- ~~AI 제공자~~ → 2026-11-18 결정: 유료 사용 안 함, Gemini 무료 등급으로 확정
+- Vercel 환경 변수에 `GEMINI_API_KEY` 등록 (등록 전까지는 거리 기반 추천만 동작)
