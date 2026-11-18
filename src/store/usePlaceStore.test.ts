@@ -42,6 +42,17 @@ describe('usePlaceStore', () => {
     expect(folder.itinerary).toBeNull();
   });
 
+  it('이동 시간은 같은 일정(createdAt)일 때만 저장된다', () => {
+    const { setItinerary, setTravelTimes } = usePlaceStore.getState();
+    setItinerary('folder-sample', itinerary);
+    setTravelTimes('folder-sample', 999, 'walking', [[]]);
+    expect(folderOf('folder-sample').itinerary?.travel).toBeUndefined();
+
+    setTravelTimes('folder-sample', 1, 'walking', [[]]);
+    setTravelTimes('folder-sample', 1, 'driving', [null]);
+    expect(folderOf('folder-sample').itinerary?.travel).toEqual({ walking: [[]], driving: [null] });
+  });
+
   it('장소를 지우면 일정이 무효화된다', () => {
     const { setItinerary, removePlaceFromFolder } = usePlaceStore.getState();
     setItinerary('folder-sample', itinerary);

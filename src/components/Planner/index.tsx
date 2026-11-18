@@ -116,7 +116,7 @@ export function Planner({ folder }: PlannerProps) {
         <p className={styles.message}>일수를 고르고 추천을 받으면 가까운 곳끼리 하루씩 묶어 드려요.</p>
       )}
 
-      {folder.itinerary && <ItineraryView itinerary={folder.itinerary} places={folder.places} />}
+      {folder.itinerary && <ItineraryView folderId={folder.id} itinerary={folder.itinerary} places={folder.places} />}
     </div>
   );
 }

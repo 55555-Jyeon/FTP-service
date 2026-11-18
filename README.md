@@ -19,15 +19,19 @@ npm run build
   결제 수단을 연결하지 않으면 과금되지 않는다(무료 등급 입력 데이터는 Google 서비스 개선에 쓰일 수 있음).
 - Vercel 환경 변수에 `GEMINI_API_KEY`를 넣고 재배포하면 AI 보강이 켜진다. 모델은 `GEMINI_MODEL`(기본 `gemini-3.5-flash-lite`)로 바꿀 수 있다.
 - 키가 없으면 API가 501, 무료 한도를 넘으면 429를 돌려주고, 화면은 거리 기반 일정을 보여 준다.
+- 실제 이동 시간(도보·차량)은 OpenRouteService **무료 플랜**을 쓴다(`api/travel-times.ts`). account.heigit.org에서 카드 없이 키를 발급받아
+  Vercel 환경 변수 `ORS_API_KEY`에 넣고 재배포한다. 키가 없으면 직선 거리로 보여 준다. 대중교통 시간은 지원하지 않는다.
 
 ## 구조
 
 ```
 api/recommend.ts           AI 프록시 (키는 서버에만)
+api/travel-times.ts        실제 이동 시간 프록시 (OpenRouteService)
 src/lib/itinerary.ts       동선 묶기(k-means + 경로 정렬) · AI 응답 검증
 src/lib/placeSearch.ts     OpenStreetMap Nominatim 장소 검색
 src/lib/googleMaps.ts      구글 지도 길찾기 URL
 src/lib/recommendApi.ts    /api/recommend 호출
+src/lib/travelTimesApi.ts  /api/travel-times 호출·응답 검증
 src/store/usePlaceStore.ts 폴더·장소·일정 (localStorage 저장)
 src/components/*           화면 컴포넌트
 ```

@@ -118,9 +118,59 @@
 
 .leg {
   grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   font-size: 0.75rem;
   color: $text-sub;
-  margin-top: 0.1rem;
+  margin-top: 0.2rem;
+}
+
+.legLink {
+  color: $primary;
+  text-decoration: none;
+  border: 1px solid rgba($primary, 0.5);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  white-space: nowrap;
+
+  &:hover {
+    background: rgba($primary, 0.15);
+  }
+}
+
+.modeRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.9rem;
+}
+
+.modeToggle {
+  display: inline-flex;
+  background: $surface;
+  border: 1px solid $border;
+  border-radius: 999px;
+  padding: 0.2rem;
+}
+
+.modeButton {
+  @include reset-button;
+  font-size: 0.85rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  color: $text-sub;
+}
+
+.modeActive {
+  background: $primary;
+  color: #fff;
+}
+
+.modeMessage {
+  font-size: 0.8rem;
+  color: $text-sub;
 }
 
 .tips {

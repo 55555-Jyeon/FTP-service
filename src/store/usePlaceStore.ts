@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Folder, Itinerary, Place } from '../types';
+import type { DayTravelType, Folder, Itinerary, Place, RoutedModeType } from '../types';
 
 export type { Folder, Place } from '../types';
 
@@ -14,6 +14,8 @@ interface PlaceStore {
   addPlaceToFolder: (folderId: string, place: Place) => void;
   removePlaceFromFolder: (folderId: string, placeId: string) => void;
   setItinerary: (folderId: string, itinerary: Itinerary | null) => void;
+  /** 받아 온 이동 시간을 저장. 그 사이 일정이 바뀌었으면(createdAt 불일치) 버린다 */
+  setTravelTimes: (folderId: string, createdAt: number, mode: RoutedModeType, days: DayTravelType[]) => void;
 }
 
 const SAMPLE_FOLDER: Folder = {
@@ -88,6 +90,18 @@ export const usePlaceStore = create<PlaceStore>()(
       setItinerary: (folderId, itinerary) =>
         set((state) => ({
           folders: updateFolder(state.folders, folderId, (folder) => ({ ...folder, itinerary })),
+        })),
+
+      setTravelTimes: (folderId, createdAt, mode, days) =>
+        set((state) => ({
+          folders: updateFolder(state.folders, folderId, (folder) =>
+            folder.itinerary?.createdAt === createdAt
+              ? {
+                  ...folder,
+                  itinerary: { ...folder.itinerary, travel: { ...folder.itinerary.travel, [mode]: days } },
+                }
+              : folder,
+          ),
         })),
     }),
     {

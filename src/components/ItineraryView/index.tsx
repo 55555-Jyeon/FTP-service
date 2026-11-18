@@ -1,18 +1,83 @@
+import { useEffect, useState } from 'react';
 import { ExternalLink, Lightbulb } from 'lucide-react';
 import clsx from 'clsx';
-import { buildDirectionsUrl, MAX_WAYPOINTS } from '../../lib/googleMaps';
-import type { Itinerary, Place } from '../../types';
+import { buildDirectionsUrl, MAX_WAYPOINTS, type TravelModeType } from '../../lib/googleMaps';
+import {
+  formatDuration,
+  formatKm,
+  requestTravelTimes,
+  toDayCoordinates,
+  type TravelTimesResultType,
+} from '../../lib/travelTimesApi';
+import { usePlaceStore } from '../../store/usePlaceStore';
+import type { DayTravelType, Itinerary, Place } from '../../types';
 import styles from './style.module.scss';
 
 interface ItineraryViewProps {
+  folderId: string;
   itinerary: Itinerary;
   places: Place[];
 }
 
-const formatKm = (km: number) => (km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`);
+type FetchStatusType = 'idle' | 'loading' | Exclude<TravelTimesResultType['status'], 'ok'>;
 
-export function ItineraryView({ itinerary, places }: ItineraryViewProps) {
+const MODE_OPTIONS: { value: TravelModeType; label: string }[] = [
+  { value: 'walking', label: '도보' },
+  { value: 'transit', label: '대중교통' },
+  { value: 'driving', label: '차량' },
+];
+
+const MODE_LABEL: Record<TravelModeType, string> = { walking: '도보', transit: '대중교통', driving: '차량' };
+
+const STATUS_MESSAGES: Partial<Record<FetchStatusType, string>> = {
+  loading: '실제 이동 시간을 불러오는 중이에요…',
+  'not-configured': '실제 이동 시간 서비스가 아직 연결되지 않아 직선 거리로 보여 드려요.',
+  'rate-limited': '이동 시간 무료 사용량을 잠시 다 써서 직선 거리로 보여 드려요.',
+  error: '실제 이동 시간을 불러오지 못해 직선 거리로 보여 드려요.',
+};
+
+/** 서버에 키가 없으면 같은 화면에서 다시 요청하지 않는다 */
+let routingNotConfigured = false;
+
+export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProps) {
+  const setTravelTimes = usePlaceStore((s) => s.setTravelTimes);
+  const [mode, setMode] = useState<TravelModeType>('walking');
+  const [status, setStatus] = useState<FetchStatusType>(routingNotConfigured ? 'not-configured' : 'idle');
+
   const byId = new Map(places.map((p) => [p.id, p]));
+  const routedMode = mode === 'transit' ? null : mode;
+  const travelDays: DayTravelType[] | undefined = routedMode ? itinerary.travel?.[routedMode] : undefined;
+
+  useEffect(
+    function fetchTravelTimesForMode() {
+      if (!routedMode || travelDays || routingNotConfigured) return;
+
+      const controller = new AbortController();
+      const dayCoordinates = toDayCoordinates(itinerary.days, places);
+      setStatus('loading');
+      requestTravelTimes(routedMode, dayCoordinates, controller.signal)
+        .then((result) => {
+          if (result.status === 'ok') {
+            setTravelTimes(folderId, itinerary.createdAt, routedMode, result.days);
+            setStatus('idle');
+            return;
+          }
+          if (result.status === 'not-configured') routingNotConfigured = true;
+          setStatus(result.status);
+        })
+        .catch(() => undefined); // 취소됨
+      return () => controller.abort();
+    },
+    // travelDays가 채워지면 멈춘다. 장소가 바뀌면 일정이 새로 만들어지므로 createdAt으로 충분
+    [routedMode, itinerary.createdAt, Boolean(travelDays), folderId],
+  );
+
+  const message =
+    mode === 'transit'
+      ? '대중교통 시간은 지원하지 않아 직선 거리로 보여 드려요. 길찾기 링크에서 확인하세요.'
+      : travelDays
+        ? null
+        : STATUS_MESSAGES[status];
 
   return (
     <div className={styles.wrap}>
@@ -23,10 +88,31 @@ export function ItineraryView({ itinerary, places }: ItineraryViewProps) {
         {itinerary.summary && <p className={styles.summary}>{itinerary.summary}</p>}
       </div>
 
+      <div className={styles.modeRow}>
+        <div className={styles.modeToggle} role="radiogroup" aria-label="이동 수단">
+          {MODE_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={mode === option.value}
+              className={clsx(styles.modeButton, { [styles.modeActive]: mode === option.value })}
+              onClick={() => setMode(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        {message && <p className={styles.modeMessage}>{message}</p>}
+      </div>
+
       <ol className={styles.days}>
-        {itinerary.days.map((day) => {
+        {itinerary.days.map((day, dayIndex) => {
           const route = day.placeIds.map((id) => byId.get(id)).filter((p): p is Place => Boolean(p));
-          const mapUrl = buildDirectionsUrl(route);
+          const legs = travelDays?.[dayIndex] ?? null;
+          const totalSec = legs?.reduce((sum, leg) => sum + leg.durationSec, 0);
+          const mapUrl = buildDirectionsUrl(route, mode);
+
           return (
             <li key={day.day} className={styles.day}>
               <div className={styles.dayHead}>
@@ -35,21 +121,48 @@ export function ItineraryView({ itinerary, places }: ItineraryViewProps) {
                   {day.theme && <span className={styles.theme}>{day.theme}</span>}
                 </div>
                 <span className={styles.total}>
-                  {route.length}곳 · 이동 {formatKm(day.totalKm)}
+                  {route.length}곳 ·{' '}
+                  {legs && totalSec !== undefined
+                    ? `${MODE_LABEL[mode]} ${formatDuration(totalSec)}`
+                    : `직선 ${formatKm(day.totalKm)}`}
                 </span>
               </div>
 
               <ol className={styles.stops}>
-                {route.map((place, i) => (
-                  <li key={place.id} className={styles.stop}>
-                    <span className={styles.order}>{i + 1}</span>
-                    <div className={styles.stopInfo}>
-                      <span className={styles.stopName}>{place.name}</span>
-                      <span className={styles.stopCategory}>{place.category}</span>
-                    </div>
-                    {i < day.legKm.length && <span className={styles.leg}>다음까지 {formatKm(day.legKm[i])}</span>}
-                  </li>
-                ))}
+                {route.map((place, i) => {
+                  const next = route[i + 1];
+                  const leg = legs?.[i];
+                  const legUrl = next ? buildDirectionsUrl([place, next], mode) : null;
+                  return (
+                    <li key={place.id} className={styles.stop}>
+                      <span className={styles.order}>{i + 1}</span>
+                      <div className={styles.stopInfo}>
+                        <span className={styles.stopName}>{place.name}</span>
+                        <span className={styles.stopCategory}>{place.category}</span>
+                      </div>
+                      {next && (
+                        <div className={styles.leg}>
+                          <span>
+                            {leg
+                              ? `${MODE_LABEL[mode]} ${formatDuration(leg.durationSec)} · ${formatKm(leg.distanceM / 1000)}`
+                              : `직선 ${formatKm(day.legKm[i] ?? 0)}`}
+                          </span>
+                          {legUrl && (
+                            <a
+                              className={styles.legLink}
+                              href={legUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`${place.name}에서 ${next.name}까지 길찾기`}
+                            >
+                              길찾기
+                            </a>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ol>
 
               {day.tips && day.tips.length > 0 && (
@@ -64,7 +177,7 @@ export function ItineraryView({ itinerary, places }: ItineraryViewProps) {
 
               {mapUrl && (
                 <a className={styles.mapLink} href={mapUrl} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink size={14} /> 구글 지도로 길찾기
+                  <ExternalLink size={14} /> 하루 전체 경로 구글 지도로 보기
                   {route.length > MAX_WAYPOINTS + 2 && ` (앞 ${MAX_WAYPOINTS + 2}곳까지)`}
                 </a>
               )}
@@ -72,7 +185,10 @@ export function ItineraryView({ itinerary, places }: ItineraryViewProps) {
           );
         })}
       </ol>
-      <p className={styles.note}>거리는 직선 거리예요. 실제 이동 시간은 지도에서 확인하세요.</p>
+      <p className={styles.note}>
+        길찾기 링크를 누르면 출발지·도착지가 채워진 채로 구글 지도(앱이 있으면 앱)가 열려요.
+        {travelDays && ' 이동 시간 © openrouteservice.org · OpenStreetMap'}
+      </p>
     </div>
   );
 }

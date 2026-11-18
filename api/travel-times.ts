@@ -1,0 +1,106 @@
+// Vercel Serverless Function — 실제 이동 시간 (OpenRouteService 무료 플랜)
+// API 키는 Vercel 환경 변수 ORS_API_KEY에만 둔다. 키는 account.heigit.org에서 카드 없이 발급한다.
+// 대중교통은 ORS가 지원하지 않아 도보·자동차만 받는다.
+
+const ORS_URL = 'https://api.heigit.org/openrouteservice/v2/directions';
+const PROFILE_BY_MODE: Record<string, string> = {
+  walking: 'foot-walking',
+  driving: 'driving-car',
+};
+const MAX_DAYS = 7;
+/** ORS 경유지 제한(50) 이하 */
+const MAX_POINTS_PER_DAY = 50;
+/** 장소 좌표가 도로에서 떨어져 있어도 가까운 도로에 붙이도록 허용하는 반경(m) */
+const SNAP_RADIUS_M = 1000;
+const TIMEOUT_MS = 20_000;
+
+type Coordinate = [number, number];
+
+interface Leg {
+  durationSec: number;
+  distanceM: number;
+}
+
+function parseBody(raw: unknown): any {
+  if (typeof raw !== 'string') return raw ?? {};
+  try {
+    return JSON.parse(raw || '{}');
+  } catch {
+    return {};
+  }
+}
+
+const isCoordinate = (value: unknown): value is Coordinate =>
+  Array.isArray(value) &&
+  value.length === 2 &&
+  value.every((n) => typeof n === 'number' && Number.isFinite(n)) &&
+  Math.abs(value[0]) <= 180 &&
+  Math.abs(value[1]) <= 90;
+
+function parseDays(days: unknown): Coordinate[][] | null {
+  if (!Array.isArray(days) || days.length === 0 || days.length > MAX_DAYS) return null;
+  const parsed: Coordinate[][] = [];
+  for (const day of days) {
+    if (!Array.isArray(day) || day.length > MAX_POINTS_PER_DAY || !day.every(isCoordinate)) return null;
+    parsed.push(day);
+  }
+  return parsed;
+}
+
+class RateLimitedError extends Error {}
+
+async function fetchDayLegs(apiKey: string, profile: string, coordinates: Coordinate[], signal: AbortSignal) {
+  if (coordinates.length < 2) return [] as Leg[];
+
+  const res = await fetch(`${ORS_URL}/${profile}/json`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: apiKey },
+    body: JSON.stringify({
+      coordinates,
+      radiuses: coordinates.map(() => SNAP_RADIUS_M),
+      instructions: false,
+    }),
+    signal,
+  });
+  if (res.status === 429) throw new RateLimitedError();
+  if (!res.ok) return null; // 경로를 못 찾은 날은 비워 두고 다른 날은 살린다
+
+  const data: any = await res.json();
+  const segments = data?.routes?.[0]?.segments;
+  if (!Array.isArray(segments) || segments.length !== coordinates.length - 1) return null;
+  return segments.map((s: any) => ({
+    durationSec: Math.round(Number(s?.duration) || 0),
+    distanceM: Math.round(Number(s?.distance) || 0),
+  }));
+}
+
+export default async function handler(req: any, res: any) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+
+  const apiKey = process.env.ORS_API_KEY;
+  if (!apiKey) {
+    return res.status(501).json({ error: 'ROUTING_NOT_CONFIGURED' });
+  }
+
+  const body = parseBody(req.body);
+  const profile = PROFILE_BY_MODE[body?.mode];
+  const days = parseDays(body?.days);
+  if (!profile || !days) {
+    return res.status(400).json({ error: 'INVALID_REQUEST' });
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const legs = await Promise.all(days.map((day) => fetchDayLegs(apiKey, profile, day, controller.signal)));
+    return res.status(200).json({ days: legs });
+  } catch (error: any) {
+    if (error instanceof RateLimitedError) return res.status(429).json({ error: 'ROUTING_RATE_LIMITED' });
+    const timedOut = error?.name === 'AbortError';
+    return res.status(timedOut ? 504 : 500).json({ error: timedOut ? 'ROUTING_TIMEOUT' : 'ROUTING_FAILED' });
+  } finally {
+    clearTimeout(timer);
+  }
+}

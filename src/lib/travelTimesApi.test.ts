@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { formatDuration, formatKm, parseTravelDays, toDayCoordinates } from './travelTimesApi';
+import type { ItineraryDay, Place } from '../types';
+
+const places: Place[] = [
+  { id: 'a', name: 'A', category: '', lat: 35.1, lng: 139.1 },
+  { id: 'b', name: 'B', category: '', lat: 35.2, lng: 139.2 },
+  { id: 'c', name: 'C', category: '', lat: 35.3, lng: 139.3 },
+];
+const days: ItineraryDay[] = [
+  { day: 1, placeIds: ['b', 'a'], legKm: [1], totalKm: 1 },
+  { day: 2, placeIds: ['c'], legKm: [], totalKm: 0 },
+];
+const coords = toDayCoordinates(days, places);
+const leg = { durationSec: 600, distanceM: 800 };
+
+describe('toDayCoordinates', () => {
+  it('방문 순서대로 [경도, 위도]를 만든다', () => {
+    expect(coords).toEqual([
+      [
+        [139.2, 35.2],
+        [139.1, 35.1],
+      ],
+      [[139.3, 35.3]],
+    ]);
+  });
+});
+
+describe('parseTravelDays', () => {
+  it('정상 응답을 그대로 돌려준다', () => {
+    expect(parseTravelDays({ days: [[leg], []] }, coords)).toEqual([[leg], []]);
+  });
+
+  it('일수가 다르거나 형식이 틀리면 null', () => {
+    expect(parseTravelDays({ days: [[leg]] }, coords)).toBeNull();
+    expect(parseTravelDays(null, coords)).toBeNull();
+  });
+
+  it('구간 수가 안 맞거나 값이 이상한 날만 null', () => {
+    expect(parseTravelDays({ days: [[leg, leg], []] }, coords)).toEqual([null, []]);
+    expect(parseTravelDays({ days: [[{ durationSec: 'x', distanceM: 1 }], null] }, coords)).toEqual([null, null]);
+  });
+});
+
+describe('formatDuration / formatKm', () => {
+  it('분·시간 단위로 표시한다', () => {
+    expect(formatDuration(20)).toBe('1분');
+    expect(formatDuration(720)).toBe('12분');
+    expect(formatDuration(3600)).toBe('1시간');
+    expect(formatDuration(3900)).toBe('1시간 5분');
+  });
+
+  it('1km 미만은 m로 표시한다', () => {
+    expect(formatKm(0.85)).toBe('850m');
+    expect(formatKm(1.24)).toBe('1.2km');
+  });
+});

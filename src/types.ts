@@ -19,12 +19,25 @@ export interface ItineraryDay {
 
 export type ItinerarySourceType = 'local' | 'ai';
 
+/** 실제 이동 시간을 받을 수 있는 이동 수단 (대중교통은 지원 안 함) */
+export type RoutedModeType = 'walking' | 'driving';
+
+export interface TravelLeg {
+  durationSec: number;
+  distanceM: number;
+}
+
+/** 일자별 구간 이동 정보. 경로를 못 찾은 날은 null */
+export type DayTravelType = TravelLeg[] | null;
+
 export interface Itinerary {
   dayCount: number;
   days: ItineraryDay[];
   source: ItinerarySourceType;
   summary?: string;
   createdAt: number;
+  /** 이동 수단별 실제 이동 시간 (받아 온 것만) */
+  travel?: Partial<Record<RoutedModeType, DayTravelType[]>>;
 }
 
 export interface Folder {
