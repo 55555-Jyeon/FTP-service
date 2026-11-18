@@ -70,12 +70,13 @@ export function Planner({ folder }: PlannerProps) {
       setAiStatus('invalid');
       return;
     }
+    // 순서가 바뀐 새 일정이므로 createdAt을 새로 준다. 초안 기준으로 받던 이동 시간이 섞이지 않게 한다
     setItinerary(folderId, {
       dayCount: selectedDays,
       days: merged.days,
       source: 'ai',
       summary: merged.summary,
-      createdAt,
+      createdAt: Math.max(Date.now(), createdAt + 1),
     });
     setAiStatus('applied');
   };

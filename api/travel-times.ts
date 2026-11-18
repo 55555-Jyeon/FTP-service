@@ -49,7 +49,29 @@ function parseDays(days: unknown): Coordinate[][] | null {
 
 class RateLimitedError extends Error {}
 
-async function fetchDayLegs(apiKey: string, profile: string, coordinates: Coordinate[], signal: AbortSignal) {
+/** 경로를 못 받은 날의 원인 (진단용, 키는 담지 않음) */
+interface DayFailure {
+  status: number;
+  message: string;
+}
+
+async function readErrorMessage(res: Response): Promise<string> {
+  try {
+    const data: any = await res.json();
+    const error = data?.error;
+    const message = typeof error === 'string' ? error : error?.message ?? JSON.stringify(error ?? data);
+    return String(message).slice(0, 200);
+  } catch {
+    return res.statusText;
+  }
+}
+
+async function fetchDayLegs(
+  apiKey: string,
+  profile: string,
+  coordinates: Coordinate[],
+  signal: AbortSignal,
+): Promise<Leg[] | DayFailure> {
   if (coordinates.length < 2) return [] as Leg[];
 
   const res = await fetch(`${ORS_URL}/${profile}/json`, {
@@ -63,11 +85,14 @@ async function fetchDayLegs(apiKey: string, profile: string, coordinates: Coordi
     signal,
   });
   if (res.status === 429) throw new RateLimitedError();
-  if (!res.ok) return null; // 경로를 못 찾은 날은 비워 두고 다른 날은 살린다
+  // 경로를 못 찾은 날은 비워 두고 다른 날은 살린다
+  if (!res.ok) return { status: res.status, message: await readErrorMessage(res) };
 
   const data: any = await res.json();
   const segments = data?.routes?.[0]?.segments;
-  if (!Array.isArray(segments) || segments.length !== coordinates.length - 1) return null;
+  if (!Array.isArray(segments) || segments.length !== coordinates.length - 1) {
+    return { status: 200, message: 'UNEXPECTED_RESPONSE_SHAPE' };
+  }
   return segments.map((s: any) => ({
     durationSec: Math.round(Number(s?.duration) || 0),
     distanceM: Math.round(Number(s?.distance) || 0),
@@ -94,8 +119,19 @@ export default async function handler(req: any, res: any) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const legs = await Promise.all(days.map((day) => fetchDayLegs(apiKey, profile, day, controller.signal)));
-    return res.status(200).json({ days: legs });
+    const results = await Promise.all(days.map((day) => fetchDayLegs(apiKey, profile, day, controller.signal)));
+    const dayFailures = results.filter((r): r is DayFailure => !Array.isArray(r));
+
+    // 이동할 구간이 있는 날이 모두 실패하면 키·주소 문제일 가능성이 커서 원인을 그대로 알린다
+    const routedDays = days.filter((day) => day.length >= 2).length;
+    if (routedDays > 0 && dayFailures.length === routedDays) {
+      const { status, message } = dayFailures[0];
+      return res.status(502).json({ error: 'ROUTING_UPSTREAM_ERROR', upstreamStatus: status, message });
+    }
+    return res.status(200).json({
+      days: results.map((r) => (Array.isArray(r) ? r : null)),
+      ...(dayFailures.length ? { failures: dayFailures } : {}),
+    });
   } catch (error: any) {
     if (error instanceof RateLimitedError) return res.status(429).json({ error: 'ROUTING_RATE_LIMITED' });
     const timedOut = error?.name === 'AbortError';
