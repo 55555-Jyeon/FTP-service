@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { DayTravelType, Folder, Itinerary, Place, RoutedModeType } from '../types';
+import type { TravelModeType } from '../lib/googleMaps';
+import type { DayRoutePathType, DayTravelType, Folder, Itinerary, Place, RoutedModeType } from '../types';
 
 export type { Folder, Place } from '../types';
 
@@ -14,8 +15,17 @@ interface PlaceStore {
   addPlaceToFolder: (folderId: string, place: Place) => void;
   removePlaceFromFolder: (folderId: string, placeId: string) => void;
   setItinerary: (folderId: string, itinerary: Itinerary | null) => void;
-  /** 받아 온 이동 시간을 저장. 그 사이 일정이 바뀌었으면(createdAt 불일치) 버린다 */
-  setTravelTimes: (folderId: string, createdAt: number, mode: RoutedModeType, days: DayTravelType[]) => void;
+  /** 받아 온 이동 시간·도로 경로를 저장. 그 사이 일정이 바뀌었으면(createdAt 불일치) 버린다 */
+  setTravelTimes: (
+    folderId: string,
+    createdAt: number,
+    mode: RoutedModeType,
+    days: DayTravelType[],
+    paths: DayRoutePathType[],
+  ) => void;
+  /** 일정 화면과 지도가 함께 쓰는 이동 수단 */
+  travelMode: TravelModeType;
+  setTravelMode: (mode: TravelModeType) => void;
 }
 
 const SAMPLE_FOLDER: Folder = {
@@ -92,22 +102,33 @@ export const usePlaceStore = create<PlaceStore>()(
           folders: updateFolder(state.folders, folderId, (folder) => ({ ...folder, itinerary })),
         })),
 
-      setTravelTimes: (folderId, createdAt, mode, days) =>
+      setTravelTimes: (folderId, createdAt, mode, days, paths) =>
         set((state) => ({
           folders: updateFolder(state.folders, folderId, (folder) =>
             folder.itinerary?.createdAt === createdAt
               ? {
                   ...folder,
-                  itinerary: { ...folder.itinerary, travel: { ...folder.itinerary.travel, [mode]: days } },
+                  itinerary: {
+                    ...folder.itinerary,
+                    travel: { ...folder.itinerary.travel, [mode]: days },
+                    routePaths: { ...folder.itinerary.routePaths, [mode]: paths },
+                  },
                 }
               : folder,
           ),
         })),
+
+      travelMode: 'walking',
+      setTravelMode: (travelMode) => set({ travelMode }),
     }),
     {
       name: 'ftp-service:places',
       version: 1,
-      partialize: (state) => ({ folders: state.folders, selectedFolderId: state.selectedFolderId }),
+      partialize: (state) => ({
+        folders: state.folders,
+        selectedFolderId: state.selectedFolderId,
+        travelMode: state.travelMode,
+      }),
     },
   ),
 );

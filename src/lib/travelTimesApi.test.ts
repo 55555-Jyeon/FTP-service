@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDuration, formatKm, parseTravelDays, toDayCoordinates } from './travelTimesApi';
+import { formatDuration, formatKm, parseRoutePaths, parseTravelDays, toDayCoordinates } from './travelTimesApi';
 import type { ItineraryDay, Place } from '../types';
 
 const places: Place[] = [
@@ -39,6 +39,23 @@ describe('parseTravelDays', () => {
   it('구간 수가 안 맞거나 값이 이상한 날만 null', () => {
     expect(parseTravelDays({ days: [[leg, leg], []] }, coords)).toEqual([null, []]);
     expect(parseTravelDays({ days: [[{ durationSec: 'x', distanceM: 1 }], null] }, coords)).toEqual([null, null]);
+  });
+});
+
+describe('parseRoutePaths', () => {
+  const path = [
+    [35.1, 139.1],
+    [35.2, 139.2],
+  ];
+
+  it('정상 경로를 그대로, 점이 2개 미만이거나 좌표가 틀린 날은 null', () => {
+    expect(parseRoutePaths({ paths: [path, [[35.1, 139.1]]] }, 2)).toEqual([path, null]);
+    expect(parseRoutePaths({ paths: [[[999, 139], [35, 139]], null] }, 2)).toEqual([null, null]);
+  });
+
+  it('paths가 없거나 일수가 다르면(이전 서버 응답) 모두 null', () => {
+    expect(parseRoutePaths({ days: [] }, 2)).toEqual([null, null]);
+    expect(parseRoutePaths({ paths: [path] }, 2)).toEqual([null, null]);
   });
 });
 

@@ -1,4 +1,4 @@
-// Vercel Serverless Function — 실제 이동 시간 (OpenRouteService 무료 플랜)
+// Vercel Serverless Function — 실제 이동 시간·도로 경로 (OpenRouteService 무료 플랜)
 // API 키는 Vercel 환경 변수 ORS_API_KEY에만 둔다. 키는 account.heigit.org에서 카드 없이 발급한다.
 // 대중교통은 ORS가 지원하지 않아 도보·자동차만 받는다.
 
@@ -12,6 +12,8 @@ const MAX_DAYS = 7;
 const MAX_POINTS_PER_DAY = 50;
 /** 장소 좌표가 도로에서 떨어져 있어도 가까운 도로에 붙이도록 허용하는 반경(m) */
 const SNAP_RADIUS_M = 1000;
+/** 하루 경로 선의 최대 점 개수 (넘으면 고르게 솎아 낸다) */
+const MAX_PATH_POINTS = 1500;
 const TIMEOUT_MS = 20_000;
 
 type Coordinate = [number, number];
@@ -19,6 +21,18 @@ type Coordinate = [number, number];
 interface Leg {
   durationSec: number;
   distanceM: number;
+}
+
+interface DayRoute {
+  legs: Leg[];
+  /** 도로를 따라가는 경로 [위도, 경도] */
+  path: Coordinate[];
+}
+
+/** 경로를 못 받은 날의 원인 (진단용, 키는 담지 않음) */
+interface DayFailure {
+  status: number;
+  message: string;
 }
 
 function parseBody(raw: unknown): any {
@@ -47,13 +61,24 @@ function parseDays(days: unknown): Coordinate[][] | null {
   return parsed;
 }
 
-class RateLimitedError extends Error {}
+const round5 = (n: number) => Math.round(n * 1e5) / 1e5;
 
-/** 경로를 못 받은 날의 원인 (진단용, 키는 담지 않음) */
-interface DayFailure {
-  status: number;
-  message: string;
+/** GeoJSON [경도, 위도] → [위도, 경도], 소수 5자리(약 1m)로 줄이고 연속 중복·과다한 점을 덜어 낸다 */
+function toPath(coordinates: unknown): Coordinate[] {
+  if (!Array.isArray(coordinates)) return [];
+  const path: Coordinate[] = [];
+  for (const c of coordinates) {
+    if (!Array.isArray(c) || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) continue;
+    const point: Coordinate = [round5(c[1]), round5(c[0])];
+    const last = path[path.length - 1];
+    if (!last || last[0] !== point[0] || last[1] !== point[1]) path.push(point);
+  }
+  if (path.length <= MAX_PATH_POINTS) return path;
+  const step = (path.length - 1) / (MAX_PATH_POINTS - 1);
+  return Array.from({ length: MAX_PATH_POINTS }, (_, i) => path[Math.round(i * step)]);
 }
+
+class RateLimitedError extends Error {}
 
 async function readErrorMessage(res: Response): Promise<string> {
   try {
@@ -66,23 +91,22 @@ async function readErrorMessage(res: Response): Promise<string> {
   }
 }
 
-async function fetchDayLegs(
+async function fetchDayRoute(
   apiKey: string,
   profile: string,
   coordinates: Coordinate[],
   signal: AbortSignal,
-): Promise<Leg[] | DayFailure> {
-  if (coordinates.length < 2) return [] as Leg[];
+): Promise<DayRoute | DayFailure> {
+  if (coordinates.length < 2) return { legs: [], path: [] };
 
-  const res = await fetch(`${ORS_URL}/${profile}/json`, {
+  const res = await fetch(`${ORS_URL}/${profile}/geojson`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: apiKey },
+    headers: { 'Content-Type': 'application/json', Accept: 'application/geo+json', Authorization: apiKey },
     body: JSON.stringify({
       coordinates,
       radiuses: coordinates.map(() => SNAP_RADIUS_M),
-      // 구간별 시간(segments)은 instructions가 켜져 있어야 응답에 들어온다. 경로 선은 쓰지 않아 뺀다
+      // 구간별 시간(segments)은 instructions가 켜져 있어야 응답에 들어온다
       instructions: true,
-      geometry: false,
     }),
     signal,
   });
@@ -91,15 +115,21 @@ async function fetchDayLegs(
   if (!res.ok) return { status: res.status, message: await readErrorMessage(res) };
 
   const data: any = await res.json();
-  const segments = data?.routes?.[0]?.segments;
+  const feature = data?.features?.[0];
+  const segments = feature?.properties?.segments;
   if (!Array.isArray(segments) || segments.length !== coordinates.length - 1) {
     return { status: 200, message: 'UNEXPECTED_RESPONSE_SHAPE' };
   }
-  return segments.map((s: any) => ({
-    durationSec: Math.round(Number(s?.duration) || 0),
-    distanceM: Math.round(Number(s?.distance) || 0),
-  }));
+  return {
+    legs: segments.map((s: any) => ({
+      durationSec: Math.round(Number(s?.duration) || 0),
+      distanceM: Math.round(Number(s?.distance) || 0),
+    })),
+    path: toPath(feature?.geometry?.coordinates),
+  };
 }
+
+const isFailure = (r: DayRoute | DayFailure): r is DayFailure => 'status' in r;
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
@@ -121,8 +151,8 @@ export default async function handler(req: any, res: any) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const results = await Promise.all(days.map((day) => fetchDayLegs(apiKey, profile, day, controller.signal)));
-    const dayFailures = results.filter((r): r is DayFailure => !Array.isArray(r));
+    const results = await Promise.all(days.map((day) => fetchDayRoute(apiKey, profile, day, controller.signal)));
+    const dayFailures = results.filter(isFailure);
 
     // 이동할 구간이 있는 날이 모두 실패하면 키·주소 문제일 가능성이 커서 원인을 그대로 알린다
     const routedDays = days.filter((day) => day.length >= 2).length;
@@ -131,7 +161,8 @@ export default async function handler(req: any, res: any) {
       return res.status(502).json({ error: 'ROUTING_UPSTREAM_ERROR', upstreamStatus: status, message });
     }
     return res.status(200).json({
-      days: results.map((r) => (Array.isArray(r) ? r : null)),
+      days: results.map((r) => (isFailure(r) ? null : r.legs)),
+      paths: results.map((r) => (isFailure(r) || r.path.length < 2 ? null : r.path)),
       ...(dayFailures.length ? { failures: dayFailures } : {}),
     });
   } catch (error: any) {

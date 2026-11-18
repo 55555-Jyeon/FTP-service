@@ -42,15 +42,27 @@ describe('usePlaceStore', () => {
     expect(folder.itinerary).toBeNull();
   });
 
-  it('이동 시간은 같은 일정(createdAt)일 때만 저장된다', () => {
+  it('이동 시간·경로는 같은 일정(createdAt)일 때만 저장된다', () => {
     const { setItinerary, setTravelTimes } = usePlaceStore.getState();
+    const path: [number, number][] = [
+      [1, 2],
+      [3, 4],
+    ];
     setItinerary('folder-sample', itinerary);
-    setTravelTimes('folder-sample', 999, 'walking', [[]]);
+    setTravelTimes('folder-sample', 999, 'walking', [[]], [path]);
     expect(folderOf('folder-sample').itinerary?.travel).toBeUndefined();
 
-    setTravelTimes('folder-sample', 1, 'walking', [[]]);
-    setTravelTimes('folder-sample', 1, 'driving', [null]);
-    expect(folderOf('folder-sample').itinerary?.travel).toEqual({ walking: [[]], driving: [null] });
+    setTravelTimes('folder-sample', 1, 'walking', [[]], [path]);
+    setTravelTimes('folder-sample', 1, 'driving', [null], [null]);
+    expect(folderOf('folder-sample').itinerary).toMatchObject({
+      travel: { walking: [[]], driving: [null] },
+      routePaths: { walking: [path], driving: [null] },
+    });
+  });
+
+  it('이동 수단을 바꾼다', () => {
+    usePlaceStore.getState().setTravelMode('driving');
+    expect(usePlaceStore.getState().travelMode).toBe('driving');
   });
 
   it('장소를 지우면 일정이 무효화된다', () => {

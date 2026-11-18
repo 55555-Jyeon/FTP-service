@@ -48,8 +48,22 @@ describe('buildMapLayers', () => {
           [35.2, 139],
           [35.1, 139],
         ],
+        followsRoad: false,
       },
     ]);
+  });
+
+  it('그날 도로 경로가 있으면 직선 대신 경로를 쓰고, 없는 날은 직선', () => {
+    const road: [number, number][] = [
+      [35.2, 139],
+      [35.15, 139.01],
+      [35.1, 139],
+    ];
+    expect(buildMapLayers(places, itinerary, [road, null]).lines[0]).toMatchObject({
+      points: road,
+      followsRoad: true,
+    });
+    expect(buildMapLayers(places, itinerary, [null, null]).lines[0].followsRoad).toBe(false);
   });
 
   it('일정에 있지만 지워진 장소는 건너뛴다', () => {

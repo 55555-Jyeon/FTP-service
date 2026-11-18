@@ -1,7 +1,7 @@
-import type { DayTravelType, ItineraryDay, Place, RoutedModeType, TravelLeg } from '../types';
+import type { DayRoutePathType, DayTravelType, ItineraryDay, Place, RoutedModeType, TravelLeg } from '../types';
 
 export type TravelTimesResultType =
-  | { status: 'ok'; days: DayTravelType[] }
+  | { status: 'ok'; days: DayTravelType[]; paths: DayRoutePathType[] }
   | { status: 'not-configured' }
   | { status: 'rate-limited' }
   | { status: 'error' };
@@ -36,6 +36,24 @@ export function parseTravelDays(raw: unknown, dayCoordinates: [number, number][]
   });
 }
 
+const isLatLng = (value: unknown): value is [number, number] =>
+  Array.isArray(value) &&
+  value.length === 2 &&
+  Number.isFinite(value[0]) &&
+  Number.isFinite(value[1]) &&
+  Math.abs(value[0]) <= 90 &&
+  Math.abs(value[1]) <= 180;
+
+/**
+ * 도로 경로 선 검증. 경로는 보조 정보라 형식이 틀려도 실패로 보지 않고 그날(또는 전체)을 null로 둔다.
+ * 이 경우 지도는 방문 순서대로 이은 직선을 그린다.
+ */
+export function parseRoutePaths(raw: unknown, dayCount: number): DayRoutePathType[] {
+  const paths = (raw as { paths?: unknown })?.paths;
+  if (!Array.isArray(paths) || paths.length !== dayCount) return Array.from({ length: dayCount }, () => null);
+  return paths.map((path) => (Array.isArray(path) && path.length >= 2 && path.every(isLatLng) ? path : null));
+}
+
 export async function requestTravelTimes(
   mode: RoutedModeType,
   dayCoordinates: [number, number][][],
@@ -51,8 +69,9 @@ export async function requestTravelTimes(
     if (res.status === 501) return { status: 'not-configured' };
     if (res.status === 429) return { status: 'rate-limited' };
     if (!res.ok) return { status: 'error' };
-    const days = parseTravelDays(await res.json(), dayCoordinates);
-    return days ? { status: 'ok', days } : { status: 'error' };
+    const json: unknown = await res.json();
+    const days = parseTravelDays(json, dayCoordinates);
+    return days ? { status: 'ok', days, paths: parseRoutePaths(json, dayCoordinates.length) } : { status: 'error' };
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     return { status: 'error' };

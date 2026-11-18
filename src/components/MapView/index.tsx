@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { buildMapLayers, dayColor, type MapMarker } from '../../lib/mapLayers';
+import { usePlaceStore } from '../../store/usePlaceStore';
 import type { Itinerary, Place } from '../../types';
 import styles from './style.module.scss';
 
@@ -42,8 +43,11 @@ export function MapView({ places, itinerary }: MapViewProps) {
   const mapRef = useRef<L.Map | null>(null);
   const groupRef = useRef<L.LayerGroup | null>(null);
   const [focusDay, setFocusDay] = useState<number | null>(null);
+  const travelMode = usePlaceStore((s) => s.travelMode);
 
-  const layers = useMemo(() => buildMapLayers(places, itinerary), [places, itinerary]);
+  const routePaths = travelMode === 'transit' ? undefined : itinerary?.routePaths?.[travelMode];
+  const layers = useMemo(() => buildMapLayers(places, itinerary, routePaths), [places, itinerary, routePaths]);
+  const hasRoadLines = layers.lines.some((line) => line.followsRoad);
   const days = itinerary?.days.map((d) => d.day) ?? [];
 
   useEffect(function createMap() {
@@ -78,8 +82,10 @@ export function MapView({ places, itinerary }: MapViewProps) {
       layers.lines.forEach((line) => {
         L.polyline(line.points, {
           color: line.color,
-          weight: 4,
+          weight: line.followsRoad ? 5 : 3,
           opacity: isDimmed(line.day) ? 0.15 : 0.85,
+          // 도로 경로가 아닌 직선은 점선으로 구분
+          dashArray: line.followsRoad ? undefined : '6 8',
         }).addTo(group);
       });
 
@@ -136,9 +142,11 @@ export function MapView({ places, itinerary }: MapViewProps) {
       </div>
       <div ref={containerRef} className={styles.map} />
       <p className={styles.note}>
-        {itinerary
-          ? '숫자는 그날 방문 순서, 선은 순서대로 이은 직선이에요. 마커를 누르면 장소 이름이 보여요.'
-          : '일정을 추천받으면 일자별 색과 방문 순서로 표시돼요.'}
+        {!itinerary
+          ? '일정을 추천받으면 일자별 색과 방문 순서로 표시돼요.'
+          : hasRoadLines
+            ? `숫자는 그날 방문 순서, 실선은 ${travelMode === 'driving' ? '차량' : '도보'} 도로 경로예요. 마커를 누르면 장소 이름이 보여요.`
+            : '숫자는 그날 방문 순서, 점선은 순서대로 이은 직선이에요. 도보·차량을 고르면 도로 경로로 바뀌어요.'}
       </p>
     </div>
   );

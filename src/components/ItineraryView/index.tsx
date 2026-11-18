@@ -3,6 +3,7 @@ import { dayColor } from '../../lib/mapLayers';
 import { ExternalLink, Lightbulb } from 'lucide-react';
 import clsx from 'clsx';
 import { buildDirectionsUrl, MAX_WAYPOINTS, type TravelModeType } from '../../lib/googleMaps';
+
 import {
   formatDuration,
   formatKm,
@@ -42,7 +43,8 @@ let routingNotConfigured = false;
 
 export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProps) {
   const setTravelTimes = usePlaceStore((s) => s.setTravelTimes);
-  const [mode, setMode] = useState<TravelModeType>('walking');
+  const mode = usePlaceStore((s) => s.travelMode);
+  const setMode = usePlaceStore((s) => s.setTravelMode);
   const [status, setStatus] = useState<FetchStatusType>(routingNotConfigured ? 'not-configured' : 'idle');
 
   const byId = new Map(places.map((p) => [p.id, p]));
@@ -52,10 +54,12 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
   const travelDays: DayTravelType[] | undefined = savedTravelDays?.some((day) => day !== null)
     ? savedTravelDays
     : undefined;
+  // 도로 경로가 생기기 전에 받아 둔 이동 시간이면 경로를 받으러 한 번 더 요청한다
+  const hasPaths = Boolean(routedMode && itinerary.routePaths?.[routedMode]);
 
   useEffect(
     function fetchTravelTimesForMode() {
-      if (!routedMode || travelDays || routingNotConfigured) return;
+      if (!routedMode || (travelDays && hasPaths) || routingNotConfigured) return;
 
       const controller = new AbortController();
       const dayCoordinates = toDayCoordinates(itinerary.days, places);
@@ -63,7 +67,7 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
       requestTravelTimes(routedMode, dayCoordinates, controller.signal)
         .then((result) => {
           if (result.status === 'ok') {
-            setTravelTimes(folderId, itinerary.createdAt, routedMode, result.days);
+            setTravelTimes(folderId, itinerary.createdAt, routedMode, result.days, result.paths);
             setStatus('idle');
             return;
           }
@@ -74,7 +78,7 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
       return () => controller.abort();
     },
     // travelDays가 채워지면 멈춘다. 장소가 바뀌면 일정이 새로 만들어지므로 createdAt으로 충분
-    [routedMode, itinerary.createdAt, Boolean(travelDays), folderId],
+    [routedMode, itinerary.createdAt, Boolean(travelDays), hasPaths, folderId],
   );
 
   const message =

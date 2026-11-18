@@ -30,6 +30,9 @@ export interface TravelLeg {
 /** 일자별 구간 이동 정보. 경로를 못 찾은 날은 null */
 export type DayTravelType = TravelLeg[] | null;
 
+/** 하루 도로 경로 선 [위도, 경도] 목록. 못 받은 날은 null */
+export type DayRoutePathType = [number, number][] | null;
+
 export interface Itinerary {
   dayCount: number;
   days: ItineraryDay[];
@@ -38,6 +41,8 @@ export interface Itinerary {
   createdAt: number;
   /** 이동 수단별 실제 이동 시간 (받아 온 것만) */
   travel?: Partial<Record<RoutedModeType, DayTravelType[]>>;
+  /** 이동 수단별 도로 경로 선 (받아 온 것만) */
+  routePaths?: Partial<Record<RoutedModeType, DayRoutePathType[]>>;
 }
 
 export interface Folder {
