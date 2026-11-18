@@ -46,7 +46,11 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
 
   const byId = new Map(places.map((p) => [p.id, p]));
   const routedMode = mode === 'transit' ? null : mode;
-  const travelDays: DayTravelType[] | undefined = routedMode ? itinerary.travel?.[routedMode] : undefined;
+  const savedTravelDays = routedMode ? itinerary.travel?.[routedMode] : undefined;
+  // 모든 날이 실패(null)로 저장돼 있으면 없는 것으로 보고 다시 받는다
+  const travelDays: DayTravelType[] | undefined = savedTravelDays?.some((day) => day !== null)
+    ? savedTravelDays
+    : undefined;
 
   useEffect(
     function fetchTravelTimesForMode() {
