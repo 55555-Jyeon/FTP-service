@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { dayColor } from '../../lib/mapLayers';
-import { ExternalLink, Lightbulb } from 'lucide-react';
+import { BedDouble, ExternalLink, Lightbulb } from 'lucide-react';
 import clsx from 'clsx';
 import { buildDirectionsUrl, MAX_WAYPOINTS, type TravelModeType } from '../../lib/googleMaps';
 
@@ -38,6 +38,25 @@ const STATUS_MESSAGES: Partial<Record<FetchStatusType, string>> = {
   error: '실제 이동 시간을 불러오지 못해 직선 거리로 보여 드려요.',
 };
 
+interface Stop {
+  key: string;
+  place: Place;
+  /** 방문 순서. 숙소면 null */
+  order: number | null;
+  label: string;
+}
+
+/** 일정 카드에 보여 줄 순서. 숙소 왕복이면 숙소 출발 → 장소들 → 숙소 도착 */
+function toStops(route: Place[], lodging?: Place): Stop[] {
+  const visits = route.map((place, i) => ({ key: place.id, place, order: i + 1, label: place.category }));
+  if (!lodging || route.length === 0) return visits;
+  return [
+    { key: 'lodging-start', place: lodging, order: null, label: '숙소 출발' },
+    ...visits,
+    { key: 'lodging-end', place: lodging, order: null, label: '숙소 도착' },
+  ];
+}
+
 /** 서버에 키가 없으면 같은 화면에서 다시 요청하지 않는다 */
 let routingNotConfigured = false;
 
@@ -62,7 +81,7 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
       if (!routedMode || (travelDays && hasPaths) || routingNotConfigured) return;
 
       const controller = new AbortController();
-      const dayCoordinates = toDayCoordinates(itinerary.days, places);
+      const dayCoordinates = toDayCoordinates(itinerary.days, places, itinerary.lodging);
       setStatus('loading');
       requestTravelTimes(routedMode, dayCoordinates, controller.signal)
         .then((result) => {
@@ -118,9 +137,16 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
       <ol className={styles.days}>
         {itinerary.days.map((day, dayIndex) => {
           const route = day.placeIds.map((id) => byId.get(id)).filter((p): p is Place => Boolean(p));
+          const stops = toStops(route, itinerary.lodging);
+          // 숙소 왕복이면 직선 거리도 숙소 → … → 숙소 순서로 맞춘다 (받아 온 이동 시간 구간과 같은 순서)
+          const straightKm =
+            stops.length > route.length ? [day.fromLodgingKm ?? 0, ...day.legKm, day.toLodgingKm ?? 0] : day.legKm;
           const legs = travelDays?.[dayIndex] ?? null;
           const totalSec = legs?.reduce((sum, leg) => sum + leg.durationSec, 0);
-          const mapUrl = buildDirectionsUrl(route, mode);
+          const mapUrl = buildDirectionsUrl(
+            stops.map((s) => s.place),
+            mode,
+          );
 
           return (
             <li key={day.day} className={styles.day} style={{ '--day-color': dayColor(day.day) } as CSSProperties}>
@@ -138,23 +164,27 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
               </div>
 
               <ol className={styles.stops}>
-                {route.map((place, i) => {
-                  const next = route[i + 1];
+                {stops.map((stop, i) => {
+                  const { place } = stop;
+                  const next = stops[i + 1]?.place;
                   const leg = legs?.[i];
                   const legUrl = next ? buildDirectionsUrl([place, next], mode) : null;
+                  const isLodging = stop.order === null;
                   return (
-                    <li key={place.id} className={styles.stop}>
-                      <span className={styles.order}>{i + 1}</span>
+                    <li key={`${stop.key}`} className={styles.stop}>
+                      <span className={clsx(styles.order, { [styles.lodgingOrder]: isLodging })}>
+                        {isLodging ? <BedDouble size={14} /> : stop.order}
+                      </span>
                       <div className={styles.stopInfo}>
                         <span className={styles.stopName}>{place.name}</span>
-                        <span className={styles.stopCategory}>{place.category}</span>
+                        <span className={styles.stopCategory}>{stop.label}</span>
                       </div>
                       {next && (
                         <div className={styles.leg}>
                           <span>
                             {leg
                               ? `${MODE_LABEL[mode]} ${formatDuration(leg.durationSec)} · ${formatKm(leg.distanceM / 1000)}`
-                              : `직선 ${formatKm(day.legKm[i] ?? 0)}`}
+                              : `직선 ${formatKm(straightKm[i] ?? 0)}`}
                           </span>
                           {legUrl && (
                             <a
@@ -187,7 +217,7 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
               {mapUrl && (
                 <a className={styles.mapLink} href={mapUrl} target="_blank" rel="noopener noreferrer">
                   <ExternalLink size={14} /> 하루 전체 경로 구글 지도로 보기
-                  {route.length > MAX_WAYPOINTS + 2 && ` (앞 ${MAX_WAYPOINTS + 2}곳까지)`}
+                  {stops.length > MAX_WAYPOINTS + 2 && ` (경유지 ${MAX_WAYPOINTS}곳까지)`}
                 </a>
               )}
             </li>

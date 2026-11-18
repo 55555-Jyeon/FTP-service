@@ -60,6 +60,29 @@ describe('usePlaceStore', () => {
     });
   });
 
+  it('숙소를 지정하면 같은 장소는 목록에서 빠지고 일정이 무효화되며, 해제할 수 있다', () => {
+    const { setItinerary, setLodging } = usePlaceStore.getState();
+    const hotel = folderOf('folder-sample').places[0];
+    setItinerary('folder-sample', itinerary);
+    setLodging('folder-sample', hotel);
+    let folder = folderOf('folder-sample');
+    expect(folder.lodging).toEqual(hotel);
+    expect(folder.places.some((p) => p.id === hotel.id)).toBe(false);
+    expect(folder.itinerary).toBeNull();
+
+    setLodging('folder-sample', null);
+    folder = folderOf('folder-sample');
+    expect(folder.lodging).toBeNull();
+    expect(folder.places).toHaveLength(5);
+  });
+
+  it('숙소와 같은 장소는 담기지 않는다', () => {
+    const { setLodging, addPlaceToFolder } = usePlaceStore.getState();
+    setLodging('folder-sample', place);
+    addPlaceToFolder('folder-sample', place);
+    expect(folderOf('folder-sample').places.some((p) => p.id === place.id)).toBe(false);
+  });
+
   it('이동 수단을 바꾼다', () => {
     usePlaceStore.getState().setTravelMode('driving');
     expect(usePlaceStore.getState().travelMode).toBe('driving');

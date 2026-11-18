@@ -1,4 +1,4 @@
-import { MapPin, Trash2 } from 'lucide-react';
+import { BedDouble, MapPin, Trash2 } from 'lucide-react';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import type { Folder } from '../../types';
 import styles from './style.module.scss';
@@ -9,6 +9,7 @@ interface PlaceListProps {
 
 export function PlaceList({ folder }: PlaceListProps) {
   const removePlaceFromFolder = usePlaceStore((s) => s.removePlaceFromFolder);
+  const setLodging = usePlaceStore((s) => s.setLodging);
 
   return (
     <div className={styles.wrap}>
@@ -24,6 +25,15 @@ export function PlaceList({ folder }: PlaceListProps) {
                 <span className={styles.name}>{place.name}</span>
                 <span className={styles.category}>{place.category}</span>
               </div>
+              <button
+                type="button"
+                className={styles.lodging}
+                aria-label={`${place.name}을(를) 숙소로 지정`}
+                title="숙소로 지정"
+                onClick={() => setLodging(folder.id, place)}
+              >
+                <BedDouble size={16} />
+              </button>
               <button
                 type="button"
                 className={styles.remove}

@@ -92,6 +92,18 @@
   flex-shrink: 0;
 }
 
+.actions {
+  display: flex;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.lodgingButton {
+  @extend .addButton;
+  color: $lodging;
+  border-color: $lodging;
+}
+
 .credit {
   font-size: 0.7rem;
   color: $text-sub;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildMapLayers, dayColor, DAY_COLORS, UNASSIGNED_COLOR } from './mapLayers';
+import { buildMapLayers, dayColor, DAY_COLORS, LODGING_COLOR, UNASSIGNED_COLOR } from './mapLayers';
 import type { Itinerary, Place } from '../types';
 
 const place = (id: string, lat: number): Place => ({ id, name: id, category: '기타', lat, lng: 139 });
@@ -64,6 +64,31 @@ describe('buildMapLayers', () => {
       followsRoad: true,
     });
     expect(buildMapLayers(places, itinerary, [null, null]).lines[0].followsRoad).toBe(false);
+  });
+
+  it('숙소가 있으면 숙소 마커를 맨 앞에 넣는다 (일정이 없어도)', () => {
+    const hotel = place('h', 35.0);
+    const { markers } = buildMapLayers(places, null, undefined, hotel);
+    expect(markers[0]).toMatchObject({ id: 'h', kind: 'lodging', color: LODGING_COLOR, day: null, order: null });
+    expect(markers.slice(1).every((m) => m.kind === 'place')).toBe(true);
+  });
+
+  it('숙소 왕복 일정의 직선은 숙소에서 시작해 숙소로 끝나고, 1곳뿐인 날도 선을 긋는다', () => {
+    const hotel = place('h', 35.0);
+    const { lines } = buildMapLayers(places, { ...itinerary, lodging: hotel }, undefined, hotel);
+    expect(lines.map((l) => l.points)).toEqual([
+      [
+        [35.0, 139],
+        [35.2, 139],
+        [35.1, 139],
+        [35.0, 139],
+      ],
+      [
+        [35.0, 139],
+        [35.3, 139],
+        [35.0, 139],
+      ],
+    ]);
   });
 
   it('일정에 있지만 지워진 장소는 건너뛴다', () => {

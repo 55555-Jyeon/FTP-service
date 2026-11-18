@@ -41,9 +41,11 @@ export function Planner({ folder }: PlannerProps) {
 
   const handleRecommend = async () => {
     const { id: folderId, places, name, country } = folder;
-    const draft = buildItinerary(places, selectedDays);
+    const lodging = folder.lodging ?? undefined;
+    const draft = buildItinerary(places, selectedDays, lodging);
     const createdAt = Date.now();
-    setItinerary(folderId, { dayCount: selectedDays, days: draft, source: 'local', createdAt });
+    const base = { dayCount: selectedDays, ...(lodging ? { lodging } : {}) };
+    setItinerary(folderId, { ...base, days: draft, source: 'local', createdAt });
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -52,7 +54,7 @@ export function Planner({ folder }: PlannerProps) {
 
     let result;
     try {
-      result = await requestAiPlan(buildRecommendRequest(name, country, draft, places), controller.signal);
+      result = await requestAiPlan(buildRecommendRequest(name, country, draft, places, lodging), controller.signal);
     } catch {
       return; // 취소됨
     }
@@ -65,14 +67,14 @@ export function Planner({ folder }: PlannerProps) {
       setAiStatus(result.status);
       return;
     }
-    const merged = mergeAiPlan(draft, places, result.plan);
+    const merged = mergeAiPlan(draft, places, result.plan, lodging);
     if (!merged.usedAi) {
       setAiStatus('invalid');
       return;
     }
     // 순서가 바뀐 새 일정이므로 createdAt을 새로 준다. 초안 기준으로 받던 이동 시간이 섞이지 않게 한다
     setItinerary(folderId, {
-      dayCount: selectedDays,
+      ...base,
       days: merged.days,
       source: 'ai',
       summary: merged.summary,
@@ -114,7 +116,10 @@ export function Planner({ folder }: PlannerProps) {
       {placeCount === 0 && <p className={styles.message}>장소를 1곳 이상 담으면 일정을 추천해 드려요.</p>}
       {message && <p className={styles.message}>{message}</p>}
       {!folder.itinerary && placeCount > 0 && (
-        <p className={styles.message}>일수를 고르고 추천을 받으면 가까운 곳끼리 하루씩 묶어 드려요.</p>
+        <p className={styles.message}>
+          일수를 고르고 추천을 받으면 가까운 곳끼리 하루씩 묶어 드려요.
+          {folder.lodging && ' 매일 숙소에서 출발해 숙소로 돌아오는 순서로 짜요.'}
+        </p>
       )}
 
       {folder.itinerary && <ItineraryView folderId={folder.id} itinerary={folder.itinerary} places={folder.places} />}

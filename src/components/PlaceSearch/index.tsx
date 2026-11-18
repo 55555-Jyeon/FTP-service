@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, Plus, Search } from 'lucide-react';
+import { BedDouble, Check, Plus, Search } from 'lucide-react';
 import { searchPlaces } from '../../lib/placeSearch';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import type { Folder, Place } from '../../types';
@@ -13,6 +13,7 @@ type SearchStatusType = 'idle' | 'loading' | 'done' | 'error';
 
 export function PlaceSearch({ folder }: PlaceSearchProps) {
   const addPlaceToFolder = usePlaceStore((s) => s.addPlaceToFolder);
+  const setLodging = usePlaceStore((s) => s.setLodging);
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[]>([]);
@@ -68,6 +69,7 @@ export function PlaceSearch({ folder }: PlaceSearchProps) {
         <ul className={styles.results}>
           {results.map((place) => {
             const isSaved = savedIds.has(place.id);
+            const isLodging = folder.lodging?.id === place.id;
             return (
               <li key={place.id} className={styles.result}>
                 <div className={styles.info}>
@@ -76,15 +78,27 @@ export function PlaceSearch({ folder }: PlaceSearchProps) {
                   </span>
                   {place.address && <span className={styles.address}>{place.address}</span>}
                 </div>
-                <button
-                  type="button"
-                  className={styles.addButton}
-                  disabled={isSaved}
-                  onClick={() => addPlaceToFolder(folder.id, place)}
-                >
-                  {isSaved ? <Check size={16} /> : <Plus size={16} />}
-                  {isSaved ? '담김' : '담기'}
-                </button>
+                <div className={styles.actions}>
+                  <button
+                    type="button"
+                    className={styles.lodgingButton}
+                    disabled={isLodging}
+                    aria-label={`${place.name}을(를) 숙소로 지정`}
+                    onClick={() => setLodging(folder.id, place)}
+                  >
+                    <BedDouble size={16} />
+                    {isLodging ? '숙소' : '숙소로'}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.addButton}
+                    disabled={isSaved || isLodging}
+                    onClick={() => addPlaceToFolder(folder.id, place)}
+                  >
+                    {isSaved ? <Check size={16} /> : <Plus size={16} />}
+                    {isSaved ? '담김' : '담기'}
+                  </button>
+                </div>
               </li>
             );
           })}

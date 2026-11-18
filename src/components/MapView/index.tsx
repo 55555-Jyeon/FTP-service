@@ -9,6 +9,7 @@ import styles from './style.module.scss';
 
 interface MapViewProps {
   places: Place[];
+  lodging: Place | null;
   itinerary: Itinerary | null;
 }
 
@@ -23,22 +24,33 @@ function createPopup(marker: MapMarker): HTMLElement {
   const name = document.createElement('strong');
   name.textContent = marker.name;
   const meta = document.createElement('div');
-  meta.textContent = [marker.day !== null ? `Day ${marker.day} · ${marker.order}번째` : null, marker.category]
-    .filter(Boolean)
-    .join(' · ');
+  meta.textContent =
+    marker.kind === 'lodging'
+      ? '숙소 · 매일 출발·도착'
+      : [marker.day !== null ? `Day ${marker.day} · ${marker.order}번째` : null, marker.category]
+          .filter(Boolean)
+          .join(' · ');
   root.append(name, meta);
   return root;
 }
 
 function createIcon(marker: MapMarker, dimmed: boolean): L.DivIcon {
+  const isLodging = marker.kind === 'lodging';
   const el = document.createElement('span');
-  el.className = clsx(styles.marker, { [styles.dimmed]: dimmed });
+  el.className = clsx(styles.marker, { [styles.lodgingMarker]: isLodging, [styles.dimmed]: dimmed });
   el.style.setProperty('--marker-color', marker.color);
-  el.textContent = marker.order !== null ? String(marker.order) : '';
-  return L.divIcon({ className: styles.markerWrap, html: el, iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -12] });
+  el.textContent = isLodging ? '숙' : marker.order !== null ? String(marker.order) : '';
+  const size = isLodging ? 30 : 26;
+  return L.divIcon({
+    className: styles.markerWrap,
+    html: el,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    popupAnchor: [0, -size / 2],
+  });
 }
 
-export function MapView({ places, itinerary }: MapViewProps) {
+export function MapView({ places, lodging, itinerary }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const groupRef = useRef<L.LayerGroup | null>(null);
@@ -46,7 +58,10 @@ export function MapView({ places, itinerary }: MapViewProps) {
   const travelMode = usePlaceStore((s) => s.travelMode);
 
   const routePaths = travelMode === 'transit' ? undefined : itinerary?.routePaths?.[travelMode];
-  const layers = useMemo(() => buildMapLayers(places, itinerary, routePaths), [places, itinerary, routePaths]);
+  const layers = useMemo(
+    () => buildMapLayers(places, itinerary, routePaths, lodging),
+    [places, itinerary, routePaths, lodging],
+  );
   const hasRoadLines = layers.lines.some((line) => line.followsRoad);
   const days = itinerary?.days.map((d) => d.day) ?? [];
 
@@ -77,7 +92,8 @@ export function MapView({ places, itinerary }: MapViewProps) {
       if (!map || !group) return;
 
       group.clearLayers();
-      const isDimmed = (day: number | null) => focusDay !== null && day !== focusDay;
+      const isDimmed = (day: number | null, kind: MapMarker['kind'] = 'place') =>
+        kind === 'place' && focusDay !== null && day !== focusDay;
 
       layers.lines.forEach((line) => {
         L.polyline(line.points, {
@@ -90,17 +106,20 @@ export function MapView({ places, itinerary }: MapViewProps) {
       });
 
       layers.markers.forEach((marker) => {
-        const dimmed = isDimmed(marker.day);
+        const dimmed = isDimmed(marker.day, marker.kind);
         L.marker([marker.lat, marker.lng], {
           icon: createIcon(marker, dimmed),
           title: marker.name,
-          zIndexOffset: dimmed ? -1000 : 0,
+          zIndexOffset: dimmed ? -1000 : marker.kind === 'lodging' ? 1000 : 0,
         })
           .bindPopup(createPopup(marker))
           .addTo(group);
       });
 
-      const focused = focusDay === null ? layers.markers : layers.markers.filter((m) => m.day === focusDay);
+      const focused =
+        focusDay === null
+          ? layers.markers
+          : layers.markers.filter((m) => m.day === focusDay || m.kind === 'lodging');
       const points = focused.map((m) => L.latLng(m.lat, m.lng));
       if (points.length === 1) map.setView(points[0], SINGLE_PLACE_ZOOM);
       else if (points.length > 1) map.fitBounds(L.latLngBounds(points), { padding: [32, 32], maxZoom: MAX_FIT_ZOOM });

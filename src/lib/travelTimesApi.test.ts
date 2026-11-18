@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatDuration, formatKm, parseRoutePaths, parseTravelDays, toDayCoordinates } from './travelTimesApi';
+import {
+  formatDuration,
+  formatKm,
+  parseRoutePaths,
+  parseTravelDays,
+  toDayCoordinates,
+} from './travelTimesApi';
 import type { ItineraryDay, Place } from '../types';
 
 const places: Place[] = [
@@ -23,6 +29,32 @@ describe('toDayCoordinates', () => {
       ],
       [[139.3, 35.3]],
     ]);
+  });
+});
+
+describe('숙소 구간', () => {
+  const hotel: Place = { id: 'h', name: 'H', category: '숙소', lat: 35.0, lng: 139.0 };
+
+  it('숙소가 있으면 하루 좌표 앞뒤에 숙소를 붙인다', () => {
+    expect(toDayCoordinates(days, places, hotel)).toEqual([
+      [
+        [139.0, 35.0],
+        [139.2, 35.2],
+        [139.1, 35.1],
+        [139.0, 35.0],
+      ],
+      [
+        [139.0, 35.0],
+        [139.3, 35.3],
+        [139.0, 35.0],
+      ],
+    ]);
+  });
+
+  it('숙소 왕복이면 받아 올 구간 수가 장소 수 + 1이 된다', () => {
+    const coordsWithLodging = toDayCoordinates(days, places, hotel);
+    const legs = (n: number) => Array.from({ length: n }, () => ({ durationSec: 1, distanceM: 1 }));
+    expect(parseTravelDays({ days: [legs(3), legs(2)] }, coordsWithLodging)).toEqual([legs(3), legs(2)]);
   });
 });
 

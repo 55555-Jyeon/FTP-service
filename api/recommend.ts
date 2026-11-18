@@ -16,6 +16,14 @@ interface RecommendBody {
   folderName?: unknown;
   country?: unknown;
   draft?: unknown;
+  lodging?: unknown;
+}
+
+/** 숙소 정보는 선택. 형식이 틀리면 없는 것으로 본다 */
+function parseLodging(raw: unknown): { name: string; lat: number; lng: number } | null {
+  const l = raw as any;
+  if (!l || typeof l.name !== 'string' || !Number.isFinite(l.lat) || !Number.isFinite(l.lng)) return null;
+  return { name: l.name.slice(0, 80), lat: l.lat, lng: l.lng };
 }
 
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -27,6 +35,7 @@ const SYSTEM_PROMPT = `당신은 여행 일정 플래너입니다. 사용자가 
 규칙:
 - 일수는 초안과 같게 유지합니다.
 - 모든 장소 id를 정확히 한 번씩 사용합니다. 새 장소를 만들지 않습니다.
+- lodging(숙소)이 있으면 매일 숙소에서 출발해 숙소로 돌아옵니다. placeIds에는 숙소를 넣지 않고, 숙소에서 가까운 곳을 하루의 처음·끝에 두는 것을 우선합니다.
 - 동선이 크게 늘지 않는 선에서 식사 시간대(음식점·카페 배치), 관광지 성격을 고려해 순서나 일자를 조정해도 됩니다.
 - 각 일자에 짧은 테마(20자 이내)와 실용적인 팁 최대 2개(각 60자 이내)를 한국어로 씁니다.
 - summary는 전체 일정 한 줄 요약입니다.`;
@@ -111,6 +120,7 @@ export default async function handler(req: any, res: any) {
   const userContent = JSON.stringify({
     folder: typeof body.folderName === 'string' ? body.folderName.slice(0, 80) : '',
     country: typeof body.country === 'string' ? body.country.slice(0, 40) : '',
+    lodging: parseLodging(body.lodging),
     draft,
   });
 

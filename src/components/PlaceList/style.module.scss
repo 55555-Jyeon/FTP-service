@@ -55,6 +55,19 @@
   color: $text-sub;
 }
 
+.lodging {
+  @include reset-button;
+  color: $text-sub;
+  display: flex;
+  padding: 0.3rem;
+  border-radius: $radius-sm;
+
+  &:hover {
+    color: $lodging;
+    background: $card-bg;
+  }
+}
+
 .remove {
   @include reset-button;
   color: $text-sub;

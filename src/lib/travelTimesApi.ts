@@ -6,15 +6,20 @@ export type TravelTimesResultType =
   | { status: 'rate-limited' }
   | { status: 'error' };
 
-/** 일자별 방문 순서대로 [경도, 위도] 좌표 목록을 만든다 (ORS 좌표 순서) */
-export function toDayCoordinates(days: ItineraryDay[], places: Place[]): [number, number][][] {
+/**
+ * 일자별 방문 순서대로 [경도, 위도] 좌표 목록을 만든다 (ORS 좌표 순서).
+ * 숙소가 있으면 앞뒤에 숙소를 붙여 숙소 → 장소들 → 숙소로 만든다.
+ */
+export function toDayCoordinates(days: ItineraryDay[], places: Place[], lodging?: Place): [number, number][][] {
   const byId = new Map(places.map((p) => [p.id, p]));
-  return days.map((day) =>
-    day.placeIds
+  const toLngLat = (p: Place) => [p.lng, p.lat] as [number, number];
+  return days.map((day) => {
+    const stops = day.placeIds
       .map((id) => byId.get(id))
       .filter((p): p is Place => Boolean(p))
-      .map((p) => [p.lng, p.lat] as [number, number]),
-  );
+      .map(toLngLat);
+    return lodging && stops.length > 0 ? [toLngLat(lodging), ...stops, toLngLat(lodging)] : stops;
+  });
 }
 
 const isLeg = (value: unknown): value is TravelLeg =>

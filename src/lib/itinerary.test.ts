@@ -62,6 +62,44 @@ describe('orderRoute', () => {
   });
 });
 
+describe('숙소 왕복', () => {
+  // 숙소(0) 오른쪽으로 일직선 1~4. 왕복이면 가까운 쪽부터 가서 먼 쪽에서 돌아오는 게 최단
+  const lodging = { lat: 37.5, lng: 127 };
+  const line: RoutePoint[] = [3, 1, 4, 2].map((x) => ({ id: `p${x}`, lat: 37.5, lng: 127 + x * 0.01 }));
+
+  it('숙소에서 출발해 숙소로 돌아오는 최단 순서로 정한다', () => {
+    const ids = orderRoute(line, lodging).map((p) => p.id);
+    expect([ids, [...ids].reverse()]).toContainEqual(['p1', 'p2', 'p3', 'p4']);
+  });
+
+  it('숙소 왕복 거리를 일정에 담고 합계에 넣는다', () => {
+    const [day] = buildItinerary(line, 1, lodging);
+    expect(day.fromLodgingKm).toBeGreaterThan(0);
+    expect(day.toLodgingKm).toBeGreaterThan(0);
+    const sum = day.legKm.reduce((s, x) => s + x, 0) + day.fromLodgingKm! + day.toLodgingKm!;
+    expect(day.totalKm).toBeCloseTo(sum, 1);
+  });
+
+  it('숙소가 없으면 숙소 거리 필드가 없다', () => {
+    const [day] = buildItinerary(line, 1);
+    expect(day).not.toHaveProperty('fromLodgingKm');
+    expect(day).not.toHaveProperty('toLodgingKm');
+  });
+
+  it('장소가 1곳이어도 왕복 거리를 계산한다', () => {
+    const [day] = buildItinerary([line[0]], 1, lodging);
+    expect(day.legKm).toEqual([]);
+    expect(day.fromLodgingKm).toBe(day.toLodgingKm);
+  });
+
+  it('AI 구성을 합칠 때도 숙소 거리를 다시 계산한다', () => {
+    const draft = buildItinerary(line, 1, lodging);
+    const merged = mergeAiPlan(draft, line, { days: [{ placeIds: ['p4', 'p3', 'p2', 'p1'] }] }, lodging);
+    expect(merged.usedAi).toBe(true);
+    expect(merged.days[0].fromLodgingKm).toBeGreaterThan(merged.days[0].toLodgingKm!);
+  });
+});
+
 describe('buildItinerary', () => {
   it('장소가 없으면 빈 배열', () => {
     expect(buildItinerary([], 3)).toEqual([]);

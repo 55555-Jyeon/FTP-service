@@ -14,6 +14,8 @@ interface PlaceStore {
   selectFolder: (id: string) => void;
   addPlaceToFolder: (folderId: string, place: Place) => void;
   removePlaceFromFolder: (folderId: string, placeId: string) => void;
+  /** 숙소 지정·해제. 저장된 장소 중 같은 곳이면 장소 목록에서 빼고, 일정은 무효화 */
+  setLodging: (folderId: string, lodging: Place | null) => void;
   setItinerary: (folderId: string, itinerary: Itinerary | null) => void;
   /** 받아 온 이동 시간·도로 경로를 저장. 그 사이 일정이 바뀌었으면(createdAt 불일치) 버린다 */
   setTravelTimes: (
@@ -82,7 +84,7 @@ export const usePlaceStore = create<PlaceStore>()(
       addPlaceToFolder: (folderId, place) =>
         set((state) => ({
           folders: updateFolder(state.folders, folderId, (folder) =>
-            folder.places.some((saved) => saved.id === place.id)
+            folder.places.some((saved) => saved.id === place.id) || folder.lodging?.id === place.id
               ? folder
               : { ...folder, places: [...folder.places, place], itinerary: null },
           ),
@@ -93,6 +95,16 @@ export const usePlaceStore = create<PlaceStore>()(
           folders: updateFolder(state.folders, folderId, (folder) => ({
             ...folder,
             places: folder.places.filter((place) => place.id !== placeId),
+            itinerary: null,
+          })),
+        })),
+
+      setLodging: (folderId, lodging) =>
+        set((state) => ({
+          folders: updateFolder(state.folders, folderId, (folder) => ({
+            ...folder,
+            lodging,
+            places: lodging ? folder.places.filter((p) => p.id !== lodging.id) : folder.places,
             itinerary: null,
           })),
         })),

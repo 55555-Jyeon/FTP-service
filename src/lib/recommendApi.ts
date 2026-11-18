@@ -3,6 +3,8 @@ import type { ItineraryDay, Place } from '../types';
 export interface RecommendRequest {
   folderName: string;
   country: string;
+  /** 있으면 매일 이 숙소에서 출발해 돌아오는 일정 */
+  lodging?: Pick<Place, 'name' | 'lat' | 'lng'>;
   draft: { day: number; places: Pick<Place, 'id' | 'name' | 'category' | 'lat' | 'lng'>[] }[];
 }
 
@@ -17,11 +19,13 @@ export function buildRecommendRequest(
   country: string,
   draft: ItineraryDay[],
   places: Place[],
+  lodging?: Place | null,
 ): RecommendRequest {
   const byId = new Map(places.map((p) => [p.id, p]));
   return {
     folderName,
     country,
+    ...(lodging ? { lodging: { name: lodging.name, lat: lodging.lat, lng: lodging.lng } } : {}),
     draft: draft.map((day) => ({
       day: day.day,
       places: day.placeIds

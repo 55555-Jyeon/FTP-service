@@ -97,6 +97,12 @@
   justify-content: center;
 }
 
+.lodgingOrder {
+  background: $lodging;
+  color: #0f172a;
+  border-radius: 6px;
+}
+
 .stopInfo {
   display: flex;
   align-items: baseline;
