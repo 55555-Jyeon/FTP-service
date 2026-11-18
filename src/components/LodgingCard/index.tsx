@@ -19,7 +19,10 @@ export function LodgingCard({ folder }: LodgingCardProps) {
         <div className={styles.card}>
           <BedDouble className={styles.icon} size={20} />
           <div className={styles.info}>
-            <span className={styles.name}>{lodging.name}</span>
+            <span className={styles.name}>
+              {lodging.name}
+              {lodging.localName && <span className={styles.localName}>{lodging.localName}</span>}
+            </span>
             {lodging.address && <span className={styles.address}>{lodging.address}</span>}
           </div>
           <button

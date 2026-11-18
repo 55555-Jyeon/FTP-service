@@ -23,7 +23,9 @@ export function PlaceList({ folder }: PlaceListProps) {
               <MapPin className={styles.pin} size={20} />
               <div className={styles.info}>
                 <span className={styles.name}>{place.name}</span>
-                <span className={styles.category}>{place.category}</span>
+                <span className={styles.category}>
+                  {[place.category, place.localName].filter(Boolean).join(' · ')}
+                </span>
               </div>
               <button
                 type="button"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toCategoryLabel, toPlace } from './placeSearch';
+import { pickPlaceName, toCategoryLabel, toPlace } from './placeSearch';
 import { buildDirectionsUrl } from './googleMaps';
 
 describe('toCategoryLabel', () => {
@@ -33,6 +33,34 @@ describe('toPlace', () => {
     expect(toPlace({ ...base, lat: 'x', name: 'a' })).toBeNull();
     expect(toPlace({ ...base, osm_id: undefined, name: 'a' })).toBeNull();
     expect(toPlace({ ...base })).toBeNull();
+  });
+});
+
+describe('pickPlaceName (한글 이름 우선)', () => {
+  it('한국어 이름이 있으면 한국어, 현지 이름은 localName으로', () => {
+    expect(pickPlaceName({ namedetails: { name: '渋谷スカイ', 'name:ko': '시부야 스카이', 'name:en': 'Shibuya Sky' } })).toEqual({
+      name: '시부야 스카이',
+      localName: '渋谷スカイ',
+    });
+  });
+
+  it('한국어 이름이 없고 현지 이름이 일본어면 영어 이름', () => {
+    expect(pickPlaceName({ namedetails: { name: '渋谷エクセルホテル東急', 'name:en': 'Shibuya Excel Hotel Tokyu' } })).toEqual({
+      name: 'Shibuya Excel Hotel Tokyu',
+      localName: '渋谷エクセルホテル東急',
+    });
+  });
+
+  it('현지 이름이 한글·라틴 문자면 그대로 쓰고 localName은 없음', () => {
+    expect(pickPlaceName({ namedetails: { name: '경복궁', 'name:en': 'Gyeongbokgung' } })).toEqual({ name: '경복궁' });
+    expect(pickPlaceName({ namedetails: { name: 'Café de Flore', 'name:en': 'Cafe de Flore' } })).toEqual({
+      name: 'Café de Flore',
+    });
+  });
+
+  it('다른 언어 이름이 없으면 현지 이름, namedetails가 없으면 name 필드', () => {
+    expect(pickPlaceName({ namedetails: { name: '一蘭' } })).toEqual({ name: '一蘭' });
+    expect(pickPlaceName({ name: '一蘭' })).toEqual({ name: '一蘭' });
   });
 });
 

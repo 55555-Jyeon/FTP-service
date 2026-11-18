@@ -76,6 +76,7 @@ export function PlaceSearch({ folder }: PlaceSearchProps) {
                   <span className={styles.name}>
                     {place.name} <span className={styles.category}>{place.category}</span>
                   </span>
+                  {place.localName && <span className={styles.localName}>{place.localName}</span>}
                   {place.address && <span className={styles.address}>{place.address}</span>}
                 </div>
                 <div className={styles.actions}>

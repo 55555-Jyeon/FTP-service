@@ -53,6 +53,9 @@
 .category {
   font-size: 0.8rem;
   color: $text-sub;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lodging {

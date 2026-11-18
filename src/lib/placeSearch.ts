@@ -10,6 +10,27 @@ export interface NominatimResult {
   lon?: string;
   category?: string;
   type?: string;
+  /** namedetails=1일 때 언어별 이름 (name, name:ko, name:en …) */
+  namedetails?: Record<string, string> | null;
+}
+
+const HANGUL = /[가-힣]/;
+const LATIN = /^[\p{Script=Latin}\p{N}\p{P}\p{Zs}&'’-]+$/u;
+
+/**
+ * 장소 이름을 고른다. 한국어 이름 → (현지 이름이 한글이면) 현지 이름 → 영어 이름 → 현지 이름 순.
+ * 일본어·중국어처럼 읽기 어려운 현지 이름만 있으면 영어 이름을 먼저 쓴다.
+ * 고른 이름이 현지 이름과 다르면 localName으로 함께 돌려준다 (현지 간판·주소 확인용).
+ */
+export function pickPlaceName(result: NominatimResult): { name?: string; localName?: string } {
+  const details = result.namedetails ?? {};
+  const local = (details.name ?? result.name)?.trim() || undefined;
+  const korean = details['name:ko']?.trim() || undefined;
+  const english = details['name:en']?.trim() || undefined;
+
+  const readableLocal = local && (HANGUL.test(local) || LATIN.test(local)) ? local : undefined;
+  const name = korean ?? readableLocal ?? english ?? local;
+  return { name, ...(local && name !== local ? { localName: local } : {}) };
 }
 
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
@@ -61,12 +82,14 @@ export function toPlace(result: NominatimResult): Place | null {
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || result.osm_id === undefined) return null;
 
   const address = result.display_name?.trim();
-  const name = result.name?.trim() || address?.split(',')[0]?.trim();
+  const picked = pickPlaceName(result);
+  const name = picked.name || address?.split(',')[0]?.trim();
   if (!name) return null;
 
   return {
     id: `osm-${result.osm_type ?? 'x'}-${result.osm_id}`,
     name,
+    ...(picked.localName ? { localName: picked.localName } : {}),
     category: toCategoryLabel(result.category, result.type),
     lat,
     lng,
@@ -90,6 +113,7 @@ export async function searchPlaces(query: string, signal?: AbortSignal): Promise
     q: trimmed,
     format: 'jsonv2',
     limit: '6',
+    namedetails: '1',
     'accept-language': 'ko',
   }).toString();
 

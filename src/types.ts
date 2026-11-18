@@ -5,6 +5,8 @@ export interface Place {
   lat: number;
   lng: number;
   address?: string;
+  /** 표시 이름(name)이 한국어·영어로 바뀐 경우의 현지어 원래 이름 */
+  localName?: string;
 }
 
 export interface ItineraryDay {
