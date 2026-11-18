@@ -1,0 +1,126 @@
+@use '../../styles/tokens' as *;
+
+.wrap {
+  margin-bottom: 1.75rem;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+
+  h3 {
+    font-size: 1.05rem;
+  }
+}
+
+.legend {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.chip {
+  @include reset-button;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid $border;
+  color: $text-sub;
+}
+
+.chipActive {
+  color: $text-main;
+  border-color: var(--chip-color, #{$primary});
+  background: rgba($border, 0.6);
+}
+
+.dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--chip-color);
+}
+
+.map {
+  height: 360px;
+  border-radius: $radius-sm;
+  overflow: hidden;
+  border: 1px solid $border;
+  background: $surface;
+  // 지도 위 컨트롤이 페이지 다른 요소 위로 올라오지 않게
+  position: relative;
+  z-index: 0;
+
+  @include mobile {
+    height: 280px;
+  }
+
+  :global {
+    .leaflet-popup-content-wrapper,
+    .leaflet-popup-tip {
+      background: $card-bg;
+      color: $text-main;
+    }
+
+    .leaflet-popup-content {
+      margin: 0.6rem 0.8rem;
+      font-size: 0.85rem;
+
+      div {
+        color: $text-sub;
+        margin-top: 0.15rem;
+      }
+    }
+
+    .leaflet-control-attribution {
+      background: rgba($bg, 0.75);
+      color: $text-sub;
+
+      a {
+        color: $primary;
+      }
+    }
+  }
+}
+
+// 밝은 OSM 타일을 어두운 화면에 맞게 반전
+.tiles {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+}
+
+.markerWrap {
+  background: none;
+  border: none;
+}
+
+.marker {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--marker-color);
+  border: 2px solid #fff;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.dimmed {
+  opacity: 0.3;
+}
+
+.note {
+  font-size: 0.75rem;
+  color: $text-sub;
+  margin-top: 0.4rem;
+}

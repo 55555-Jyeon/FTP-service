@@ -30,6 +30,7 @@ api/travel-times.ts        실제 이동 시간 프록시 (OpenRouteService)
 src/lib/itinerary.ts       동선 묶기(k-means + 경로 정렬) · AI 응답 검증
 src/lib/placeSearch.ts     OpenStreetMap Nominatim 장소 검색
 src/lib/googleMaps.ts      구글 지도 길찾기 URL
+src/lib/mapLayers.ts       지도 마커·경로 선 데이터, 일자별 색
 src/lib/recommendApi.ts    /api/recommend 호출
 src/lib/travelTimesApi.ts  /api/travel-times 호출·응답 검증
 src/store/usePlaceStore.ts 폴더·장소·일정 (localStorage 저장)

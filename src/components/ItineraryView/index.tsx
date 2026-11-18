@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { dayColor } from '../../lib/mapLayers';
 import { ExternalLink, Lightbulb } from 'lucide-react';
 import clsx from 'clsx';
 import { buildDirectionsUrl, MAX_WAYPOINTS, type TravelModeType } from '../../lib/googleMaps';
@@ -118,7 +119,7 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
           const mapUrl = buildDirectionsUrl(route, mode);
 
           return (
-            <li key={day.day} className={styles.day}>
+            <li key={day.day} className={styles.day} style={{ '--day-color': dayColor(day.day) } as CSSProperties}>
               <div className={styles.dayHead}>
                 <div>
                   <span className={styles.dayLabel}>Day {day.day}</span>

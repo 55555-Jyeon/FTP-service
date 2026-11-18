@@ -1,6 +1,7 @@
 import { Navigation } from 'lucide-react';
 import { FolderHeader } from './components/FolderHeader';
 import { FolderSidebar } from './components/FolderSidebar';
+import { MapView } from './components/MapView';
 import { PlaceList } from './components/PlaceList';
 import { PlaceSearch } from './components/PlaceSearch';
 import { Planner } from './components/Planner';
@@ -28,6 +29,9 @@ export default function App() {
               <FolderHeader folder={selectedFolder} />
               <PlaceSearch folder={selectedFolder} />
               <PlaceList folder={selectedFolder} />
+              {selectedFolder.places.length > 0 && (
+                <MapView places={selectedFolder.places} itinerary={selectedFolder.itinerary} />
+              )}
               <Planner folder={selectedFolder} />
             </div>
           ) : (
