@@ -1,0 +1,51 @@
+import type { ItineraryDay, Place } from '../types';
+
+export interface RecommendRequest {
+  folderName: string;
+  country: string;
+  draft: { day: number; places: Pick<Place, 'id' | 'name' | 'category' | 'lat' | 'lng'>[] }[];
+}
+
+export type RecommendResultType =
+  | { status: 'ok'; plan: unknown }
+  | { status: 'not-configured' }
+  | { status: 'error'; message: string };
+
+export function buildRecommendRequest(
+  folderName: string,
+  country: string,
+  draft: ItineraryDay[],
+  places: Place[],
+): RecommendRequest {
+  const byId = new Map(places.map((p) => [p.id, p]));
+  return {
+    folderName,
+    country,
+    draft: draft.map((day) => ({
+      day: day.day,
+      places: day.placeIds
+        .map((id) => byId.get(id))
+        .filter((p): p is Place => Boolean(p))
+        .map(({ id, name, category, lat, lng }) => ({ id, name, category, lat, lng })),
+    })),
+  };
+}
+
+/** /api/recommend 호출. 서버에 AI 키가 없으면 not-configured, 그 외 실패는 error */
+export async function requestAiPlan(body: RecommendRequest, signal?: AbortSignal): Promise<RecommendResultType> {
+  try {
+    const res = await fetch('/api/recommend', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (res.status === 501) return { status: 'not-configured' };
+    if (!res.ok) return { status: 'error', message: `AI 응답 실패 (${res.status})` };
+    const json = (await res.json()) as { plan?: unknown };
+    return { status: 'ok', plan: json.plan };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    return { status: 'error', message: 'AI 서버에 연결하지 못했습니다' };
+  }
+}

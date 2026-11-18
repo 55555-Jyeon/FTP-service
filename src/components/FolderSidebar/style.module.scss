@@ -1,0 +1,88 @@
+@use '../../styles/tokens' as *;
+
+.sidebar {
+  background: $card-bg;
+  padding: 1.2rem;
+  border-radius: $radius;
+  align-self: start;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+
+  h3 {
+    font-size: 1.1rem;
+  }
+}
+
+.iconButton {
+  @include reset-button;
+  color: $primary;
+  display: flex;
+  padding: 0.25rem;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.submit {
+  @include reset-button;
+  background: $primary;
+  color: #fff;
+  border-radius: $radius-sm;
+  padding: 0.55rem;
+  font-weight: 600;
+}
+
+.empty {
+  color: $text-sub;
+  font-size: 0.9rem;
+}
+
+.list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.item {
+  @include reset-button;
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.75rem;
+  border-radius: $radius-sm;
+  border: 1px solid transparent;
+
+  &:hover {
+    background: rgba($border, 0.5);
+  }
+}
+
+.selected {
+  background: $border;
+  border-color: $primary;
+
+  &:hover {
+    background: $border;
+  }
+}
+
+.name {
+  font-weight: 700;
+}
+
+.meta {
+  font-size: 0.85rem;
+  color: $text-sub;
+}

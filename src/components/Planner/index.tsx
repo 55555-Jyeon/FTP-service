@@ -1,0 +1,121 @@
+import { useEffect, useRef, useState } from 'react';
+import { Sparkles } from 'lucide-react';
+import { buildItinerary, clampDayCount, MAX_DAYS, mergeAiPlan } from '../../lib/itinerary';
+import { buildRecommendRequest, requestAiPlan } from '../../lib/recommendApi';
+import { usePlaceStore } from '../../store/usePlaceStore';
+import type { Folder } from '../../types';
+import { ItineraryView } from '../ItineraryView';
+import styles from './style.module.scss';
+
+interface PlannerProps {
+  folder: Folder;
+}
+
+type AiStatusType = 'idle' | 'loading' | 'applied' | 'not-configured' | 'error' | 'invalid';
+
+const AI_MESSAGES: Record<Exclude<AiStatusType, 'idle' | 'applied'>, string> = {
+  loading: 'AI가 일정을 다듬는 중이에요…',
+  'not-configured': 'AI가 아직 연결되지 않아 거리 기반으로 묶은 일정이에요.',
+  error: 'AI 응답을 받지 못해 거리 기반으로 묶은 일정을 보여 드려요.',
+  invalid: 'AI 응답이 올바르지 않아 거리 기반으로 묶은 일정을 보여 드려요.',
+};
+
+/** 하루 4곳 정도를 기준으로 기본 일수를 제안 */
+const suggestDays = (placeCount: number) => clampDayCount(Math.ceil(placeCount / 4), placeCount);
+
+export function Planner({ folder }: PlannerProps) {
+  const setItinerary = usePlaceStore((s) => s.setItinerary);
+  const placeCount = folder.places.length;
+
+  const [dayCount, setDayCount] = useState(() => folder.itinerary?.dayCount ?? suggestDays(placeCount));
+  const [aiStatus, setAiStatus] = useState<AiStatusType>('idle');
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(function abortAiRequestOnUnmount() {
+    return () => abortRef.current?.abort();
+  }, []);
+
+  const maxSelectableDays = Math.max(1, Math.min(MAX_DAYS, placeCount));
+  const selectedDays = Math.min(dayCount, maxSelectableDays);
+
+  const handleRecommend = async () => {
+    const { id: folderId, places, name, country } = folder;
+    const draft = buildItinerary(places, selectedDays);
+    const createdAt = Date.now();
+    setItinerary(folderId, { dayCount: selectedDays, days: draft, source: 'local', createdAt });
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setAiStatus('loading');
+
+    let result;
+    try {
+      result = await requestAiPlan(buildRecommendRequest(name, country, draft, places), controller.signal);
+    } catch {
+      return; // 취소됨
+    }
+
+    // 기다리는 사이 장소가 바뀌었거나 다시 추천했으면 버린다
+    const current = usePlaceStore.getState().folders.find((f) => f.id === folderId);
+    if (current?.itinerary?.createdAt !== createdAt) return;
+
+    if (result.status !== 'ok') {
+      setAiStatus(result.status);
+      return;
+    }
+    const merged = mergeAiPlan(draft, places, result.plan);
+    if (!merged.usedAi) {
+      setAiStatus('invalid');
+      return;
+    }
+    setItinerary(folderId, {
+      dayCount: selectedDays,
+      days: merged.days,
+      source: 'ai',
+      summary: merged.summary,
+      createdAt,
+    });
+    setAiStatus('applied');
+  };
+
+  const message = aiStatus !== 'idle' && aiStatus !== 'applied' ? AI_MESSAGES[aiStatus] : null;
+
+  return (
+    <div className={styles.planner}>
+      <div className={styles.controls}>
+        <h3>여행 일정</h3>
+        <div className={styles.actions}>
+          <select
+            aria-label="여행 일수"
+            value={selectedDays}
+            disabled={placeCount === 0}
+            onChange={(e) => setDayCount(Number(e.target.value))}
+          >
+            {Array.from({ length: maxSelectableDays }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>
+                {n}일
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className={styles.recommend}
+            disabled={placeCount === 0 || aiStatus === 'loading'}
+            onClick={handleRecommend}
+          >
+            <Sparkles size={18} /> {folder.itinerary ? '다시 추천 받기' : 'AI 일정 추천 받기'}
+          </button>
+        </div>
+      </div>
+
+      {placeCount === 0 && <p className={styles.message}>장소를 1곳 이상 담으면 일정을 추천해 드려요.</p>}
+      {message && <p className={styles.message}>{message}</p>}
+      {!folder.itinerary && placeCount > 0 && (
+        <p className={styles.message}>일수를 고르고 추천을 받으면 가까운 곳끼리 하루씩 묶어 드려요.</p>
+      )}
+
+      {folder.itinerary && <ItineraryView itinerary={folder.itinerary} places={folder.places} />}
+    </div>
+  );
+}

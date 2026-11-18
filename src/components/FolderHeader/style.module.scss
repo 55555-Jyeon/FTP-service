@@ -1,0 +1,62 @@
+@use '../../styles/tokens' as *;
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+
+  h2 {
+    font-size: 1.4rem;
+    word-break: keep-all;
+  }
+}
+
+.country {
+  color: $text-sub;
+  font-size: 0.9rem;
+  margin-top: 0.2rem;
+}
+
+.fields {
+  display: flex;
+  gap: 0.5rem;
+  flex: 1;
+  flex-wrap: wrap;
+
+  input:first-child {
+    flex: 2 1 12rem;
+  }
+
+  input:last-child {
+    flex: 1 1 6rem;
+  }
+}
+
+.actions {
+  display: flex;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.iconButton {
+  @include reset-button;
+  color: $text-sub;
+  display: flex;
+  padding: 0.4rem;
+  border-radius: $radius-sm;
+
+  &:hover:not(:disabled) {
+    color: $text-main;
+    background: $border;
+  }
+}
+
+.dangerButton {
+  @extend .iconButton;
+
+  &:hover:not(:disabled) {
+    color: $danger;
+  }
+}

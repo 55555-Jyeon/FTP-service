@@ -1,0 +1,27 @@
+$primary: #3b82f6;
+$accent-from: #6366f1;
+$accent-to: #a855f7;
+$danger: #ef4444;
+$bg: #0f172a;
+$card-bg: #1e293b;
+$surface: #0f172a;
+$border: #334155;
+$text-main: #f8fafc;
+$text-sub: #94a3b8;
+$radius: 12px;
+$radius-sm: 8px;
+$mobile: 768px;
+
+@mixin mobile {
+  @media (max-width: $mobile) {
+    @content;
+  }
+}
+
+@mixin reset-button {
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

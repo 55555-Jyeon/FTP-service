@@ -1,0 +1,69 @@
+@use '../../styles/tokens' as *;
+
+.wrap {
+  margin-bottom: 1.75rem;
+
+  h3 {
+    font-size: 1.05rem;
+  }
+}
+
+.empty {
+  color: $text-sub;
+  font-size: 0.9rem;
+  margin-top: 0.75rem;
+}
+
+.list {
+  list-style: none;
+  margin-top: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.6rem;
+}
+
+.item {
+  background: $surface;
+  padding: 0.8rem;
+  border-radius: $radius-sm;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.pin {
+  color: $danger;
+  flex-shrink: 0;
+}
+
+.info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.category {
+  font-size: 0.8rem;
+  color: $text-sub;
+}
+
+.remove {
+  @include reset-button;
+  color: $text-sub;
+  display: flex;
+  padding: 0.3rem;
+  border-radius: $radius-sm;
+
+  &:hover {
+    color: $danger;
+    background: $card-bg;
+  }
+}

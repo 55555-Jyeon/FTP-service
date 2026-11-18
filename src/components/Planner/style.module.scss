@@ -1,0 +1,42 @@
+@use '../../styles/tokens' as *;
+
+.planner {
+  border-top: 1px solid $border;
+  padding-top: 1.5rem;
+}
+
+.controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+
+  h3 {
+    font-size: 1.05rem;
+  }
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.recommend {
+  @include reset-button;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: linear-gradient(135deg, $accent-from, $accent-to);
+  color: #fff;
+  padding: 0.6rem 1.1rem;
+  border-radius: $radius-sm;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.message {
+  color: $text-sub;
+  font-size: 0.9rem;
+  margin-top: 0.75rem;
+}
