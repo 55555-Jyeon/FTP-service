@@ -1,3 +1,4 @@
+import { dayEnds } from './itinerary';
 import type { DayRoutePathType, DayTravelType, ItineraryDay, Place, RoutedModeType, TravelLeg } from '../types';
 
 export type TravelTimesResultType =
@@ -8,7 +9,7 @@ export type TravelTimesResultType =
 
 /**
  * 일자별 방문 순서대로 [경도, 위도] 좌표 목록을 만든다 (ORS 좌표 순서).
- * 숙소가 있으면 앞뒤에 숙소를 붙여 숙소 → 장소들 → 숙소로 만든다.
+ * 그날 시작점·끝점(공항·숙소)이 있으면 앞뒤에 붙인다.
  */
 export function toDayCoordinates(days: ItineraryDay[], places: Place[], lodging?: Place): [number, number][][] {
   const byId = new Map(places.map((p) => [p.id, p]));
@@ -18,7 +19,9 @@ export function toDayCoordinates(days: ItineraryDay[], places: Place[], lodging?
       .map((id) => byId.get(id))
       .filter((p): p is Place => Boolean(p))
       .map(toLngLat);
-    return lodging && stops.length > 0 ? [toLngLat(lodging), ...stops, toLngLat(lodging)] : stops;
+    if (stops.length === 0) return stops;
+    const { start, end } = dayEnds(day, lodging);
+    return [...(start ? [toLngLat(start)] : []), ...stops, ...(end ? [toLngLat(end)] : [])];
   });
 }
 

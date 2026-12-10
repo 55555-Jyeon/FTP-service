@@ -7,11 +7,14 @@ import styles from './style.module.scss';
 
 interface PlaceSearchProps {
   folder: Folder;
+  /** lodging이면 결과를 숙소로만 지정한다 */
+  purpose?: 'place' | 'lodging';
 }
 
 type SearchStatusType = 'idle' | 'loading' | 'done' | 'error';
 
-export function PlaceSearch({ folder }: PlaceSearchProps) {
+export function PlaceSearch({ folder, purpose = 'place' }: PlaceSearchProps) {
+  const forLodging = purpose === 'lodging';
   const addPlaceToFolder = usePlaceStore((s) => s.addPlaceToFolder);
   const setLodging = usePlaceStore((s) => s.setLodging);
 
@@ -49,10 +52,10 @@ export function PlaceSearch({ folder }: PlaceSearchProps) {
     <div className={styles.wrap}>
       <form className={styles.form} onSubmit={handleSubmit}>
         <input
-          placeholder="장소 이름으로 검색 (예: 도톤보리)"
+          placeholder={forLodging ? '숙소 이름이나 주소로 검색' : '장소 이름으로 검색 (예: 도톤보리)'}
           value={query}
           maxLength={80}
-          aria-label="장소 검색어"
+          aria-label={forLodging ? '숙소 검색어' : '장소 검색어'}
           onChange={(e) => setQuery(e.target.value)}
         />
         <button type="submit" className={styles.searchButton} disabled={!query.trim() || status === 'loading'}>
@@ -90,15 +93,17 @@ export function PlaceSearch({ folder }: PlaceSearchProps) {
                     <BedDouble size={16} />
                     {isLodging ? '숙소' : '숙소로'}
                   </button>
-                  <button
-                    type="button"
-                    className={styles.addButton}
-                    disabled={isSaved || isLodging}
-                    onClick={() => addPlaceToFolder(folder.id, place)}
-                  >
-                    {isSaved ? <Check size={16} /> : <Plus size={16} />}
-                    {isSaved ? '담김' : '담기'}
-                  </button>
+                  {!forLodging && (
+                    <button
+                      type="button"
+                      className={styles.addButton}
+                      disabled={isSaved || isLodging}
+                      onClick={() => addPlaceToFolder(folder.id, place)}
+                    >
+                      {isSaved ? <Check size={16} /> : <Plus size={16} />}
+                      {isSaved ? '담김' : '담기'}
+                    </button>
+                  )}
                 </div>
               </li>
             );

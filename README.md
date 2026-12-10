@@ -1,5 +1,5 @@
 # FTP-service
-Fast Travel Planner Service — 가고 싶은 장소를 폴더에 모아 두면 동선이 짧게 일자별로 묶어 주는 여행 일정 플래너.
+Fast Travel Planner Service — 출발지·도착지·날짜를 넣고 가고 싶은 장소를 모아 두면, 항공편 시각과 숙소를 반영해 동선이 짧게 일자별로 묶어 주는 여행 일정 플래너.
 
 기획서: [docs/PLANNING.md](docs/PLANNING.md)
 
@@ -28,6 +28,10 @@ npm run build
 api/recommend.ts           AI 프록시 (키는 서버에만)
 api/travel-times.ts        실제 이동 시간 프록시 (OpenRouteService)
 src/lib/itinerary.ts       동선 묶기(k-means + 경로 정렬) · AI 응답 검증
+src/lib/trip.ts            여행 일수·날짜별 활동 시간·계획 중/지난 여행 분류
+src/lib/airports.ts        공항 목록(출발지·도착지)
+src/lib/dayPlans.ts        첫날·마지막 날 시작·끝 지점과 장소 수
+src/lib/route.ts           해시 주소(#/, #/trip/:id)
 src/lib/placeSearch.ts     OpenStreetMap Nominatim 장소 검색
 src/lib/googleMaps.ts      구글 지도 길찾기 URL
 src/lib/mapLayers.ts       지도 마커·경로 선 데이터, 일자별 색

@@ -34,6 +34,7 @@ const TIMEOUT_MS = 25_000;
 const SYSTEM_PROMPT = `당신은 여행 일정 플래너입니다. 사용자가 저장한 장소와 거리 기반으로 나눈 일자별 초안을 받습니다.
 규칙:
 - 일수는 초안과 같게 유지합니다.
+- 일자에 start/end(공항·숙소)가 있으면 그 지점에서 시작해 끝나며, 그 일자의 장소 수는 초안보다 늘리지 않습니다. 장소가 없는 일자는 비워 둡니다.
 - 모든 장소 id를 정확히 한 번씩 사용합니다. 새 장소를 만들지 않습니다.
 - lodging(숙소)이 있으면 매일 숙소에서 출발해 숙소로 돌아옵니다. placeIds에는 숙소를 넣지 않고, 숙소에서 가까운 곳을 하루의 처음·끝에 두는 것을 우선합니다.
 - 동선이 크게 늘지 않는 선에서 식사 시간대(음식점·카페 배치), 관광지 성격을 고려해 순서나 일자를 조정해도 됩니다.
@@ -61,8 +62,8 @@ const RESPONSE_SCHEMA = {
   required: ['summary', 'days'],
 };
 
-function parseDraft(draft: unknown): { day: number; places: DraftPlace[] }[] | null {
-  if (!Array.isArray(draft) || draft.length === 0 || draft.length > 7) return null;
+function parseDraft(draft: unknown): { day: number; start?: string; end?: string; places: DraftPlace[] }[] | null {
+  if (!Array.isArray(draft) || draft.length === 0 || draft.length > 14) return null;
   let count = 0;
   const days = draft.map((day: any, i) => {
     const places: any[] = Array.isArray(day?.places) ? day.places : [];
@@ -76,7 +77,8 @@ function parseDraft(draft: unknown): { day: number; places: DraftPlace[] }[] | n
         lng: Number(p.lng),
       }));
     count += valid.length;
-    return { day: i + 1, places: valid };
+    const stop = (value: unknown) => (typeof value === 'string' ? value.slice(0, 80) : undefined);
+    return { day: i + 1, start: stop(day?.start), end: stop(day?.end), places: valid };
   });
   return count > 0 && count <= MAX_PLACES ? days : null;
 }

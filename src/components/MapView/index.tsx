@@ -25,8 +25,10 @@ function createPopup(marker: MapMarker): HTMLElement {
   name.textContent = marker.name;
   const meta = document.createElement('div');
   meta.textContent =
-    marker.kind === 'lodging'
-      ? '숙소 · 매일 출발·도착'
+    marker.kind === 'airport'
+      ? '공항'
+      : marker.kind === 'lodging'
+      ? '숙소'
       : [marker.day !== null ? `Day ${marker.day} · ${marker.order}번째` : null, marker.category]
           .filter(Boolean)
           .join(' · ');
@@ -39,7 +41,7 @@ function createIcon(marker: MapMarker, dimmed: boolean): L.DivIcon {
   const el = document.createElement('span');
   el.className = clsx(styles.marker, { [styles.lodgingMarker]: isLodging, [styles.dimmed]: dimmed });
   el.style.setProperty('--marker-color', marker.color);
-  el.textContent = isLodging ? '숙' : marker.order !== null ? String(marker.order) : '';
+  el.textContent = marker.kind === 'airport' ? '✈' : isLodging ? '숙' : marker.order !== null ? String(marker.order) : '';
   const size = isLodging ? 30 : 26;
   return L.divIcon({
     className: styles.markerWrap,

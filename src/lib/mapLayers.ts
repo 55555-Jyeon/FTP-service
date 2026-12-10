@@ -1,3 +1,4 @@
+import { dayEnds } from './itinerary';
 import type { DayRoutePathType, Itinerary, Place } from '../types';
 
 /** 일자별 색 (어두운 배경에서 구분되는 7색). 일정 카드와 지도가 같은 색을 쓴다 */
@@ -9,7 +10,9 @@ export const LODGING_COLOR = '#f472b6';
 
 export const dayColor = (day: number) => DAY_COLORS[(day - 1) % DAY_COLORS.length];
 
-export type MapMarkerKindType = 'place' | 'lodging';
+export type MapMarkerKindType = 'place' | 'lodging' | 'airport';
+/** 공항 표시 색 */
+export const AIRPORT_COLOR = '#38bdf8';
 
 export interface MapMarker {
   id: string;
@@ -73,7 +76,7 @@ export function buildMapLayers(
   const byId = new Map(places.map((p) => [p.id, p]));
   const assigned = new Set<string>();
   const lines: MapLine[] = [];
-  const roundTrip = itinerary.lodging;
+  const airports = new Map<string, Place>();
 
   itinerary.days.forEach((day, dayIndex) => {
     const route = day.placeIds.map((id) => byId.get(id)).filter((p): p is Place => Boolean(p));
@@ -82,7 +85,9 @@ export function buildMapLayers(
       markers.push(toMarker(place, day.day, i + 1));
     });
 
-    const stops = roundTrip && route.length > 0 ? [roundTrip, ...route, roundTrip] : route;
+    const { start, end } = dayEnds(day, itinerary.lodging);
+    const stops = route.length > 0 ? [start, ...route, end].filter((p): p is Place => Boolean(p)) : route;
+    stops.filter((p) => p.category === '공항').forEach((p) => airports.set(p.id, p));
     if (stops.length < 2) return;
 
     const roadPath = routePaths?.[dayIndex];
@@ -94,6 +99,7 @@ export function buildMapLayers(
     });
   });
 
+  airports.forEach((p) => markers.push({ ...toMarker(p, null, null), kind: 'airport', color: AIRPORT_COLOR }));
   places.filter((p) => !assigned.has(p.id)).forEach((p) => markers.push(toMarker(p, null, null)));
   return { markers, lines };
 }

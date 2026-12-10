@@ -7,7 +7,7 @@ const PROFILE_BY_MODE: Record<string, string> = {
   walking: 'foot-walking',
   driving: 'driving-car',
 };
-const MAX_DAYS = 7;
+const MAX_DAYS = 14;
 /** ORS 경유지 제한(50) 이하 */
 const MAX_POINTS_PER_DAY = 50;
 /** 장소 좌표가 도로에서 떨어져 있어도 가까운 도로에 붙이도록 허용하는 반경(m) */

@@ -1,0 +1,59 @@
+@use '../../styles/tokens' as *;
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.date {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+
+  span {
+    font-size: 0.8rem;
+    color: $text-sub;
+  }
+
+  input {
+    color-scheme: dark;
+  }
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.hint {
+  margin-right: auto;
+  font-size: 0.85rem;
+  color: $text-sub;
+}
+
+.cancel {
+  @include reset-button;
+  color: $text-sub;
+  padding: 0.6rem 0.8rem;
+}
+
+.submit {
+  @include reset-button;
+  background: $primary;
+  border-radius: $radius-sm;
+  padding: 0.65rem 1.4rem;
+  font-weight: 700;
+}

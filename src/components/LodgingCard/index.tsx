@@ -1,13 +1,14 @@
 import { BedDouble, X } from 'lucide-react';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import type { Folder } from '../../types';
+import { PlaceSearch } from '../PlaceSearch';
 import styles from './style.module.scss';
 
 interface LodgingCardProps {
   folder: Folder;
 }
 
-/** 폴더의 숙소 표시·해제. 지정은 검색 결과나 저장된 장소의 "숙소로" 버튼으로 한다 */
+/** 숙소(한 곳) 검색·지정·해제. 저장된 장소의 "숙소로" 버튼으로도 지정한다 */
 export function LodgingCard({ folder }: LodgingCardProps) {
   const setLodging = usePlaceStore((s) => s.setLodging);
   const lodging = folder.lodging;
@@ -35,10 +36,10 @@ export function LodgingCard({ folder }: LodgingCardProps) {
           </button>
         </div>
       ) : (
-        <p className={styles.empty}>
-          숙소를 지정하면 매일 숙소에서 출발해 숙소로 돌아오는 일정으로 짜 드려요. 검색 결과나 저장된 장소에서{' '}
-          <BedDouble size={14} className={styles.inlineIcon} /> 숙소로를 눌러 지정하세요.
-        </p>
+        <>
+          <p className={styles.empty}>숙소를 지정하면 매일 숙소를 오가는 일정으로 짜 드려요.</p>
+          <PlaceSearch folder={folder} purpose="lodging" />
+        </>
       )}
     </div>
   );

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildItinerary,
   clampDayCount,
+  dayEnds,
   clusterBalanced,
   mergeAiPlan,
   orderRoute,
@@ -27,7 +28,7 @@ const allIds = (days: { placeIds: string[] }[]) => days.flatMap((d) => d.placeId
 describe('clampDayCount', () => {
   it('1~7일 범위와 장소 수를 넘지 않는다', () => {
     expect(clampDayCount(0, 5)).toBe(1);
-    expect(clampDayCount(10, 20)).toBe(7);
+    expect(clampDayCount(20, 30)).toBe(14);
     expect(clampDayCount(4, 2)).toBe(2);
     expect(clampDayCount(Number.NaN, 3)).toBe(1);
     expect(clampDayCount(2.7, 5)).toBe(2);
@@ -68,7 +69,7 @@ describe('숙소 왕복', () => {
   const line: RoutePoint[] = [3, 1, 4, 2].map((x) => ({ id: `p${x}`, lat: 37.5, lng: 127 + x * 0.01 }));
 
   it('숙소에서 출발해 숙소로 돌아오는 최단 순서로 정한다', () => {
-    const ids = orderRoute(line, lodging).map((p) => p.id);
+    const ids = orderRoute(line, { start: lodging, end: lodging }).map((p) => p.id);
     expect([ids, [...ids].reverse()]).toContainEqual(['p1', 'p2', 'p3', 'p4']);
   });
 
@@ -152,5 +153,61 @@ describe('mergeAiPlan', () => {
     ['빈 일자', { days: [{ placeIds: [...mixed.map((p) => p.id)] }, { placeIds: [] }] }],
   ])('%s 이면 초안을 그대로 쓴다', (_, ai) => {
     expect(mergeAiPlan(draft, mixed, ai)).toEqual({ days: draft, usedAi: false });
+  });
+});
+
+describe('여행 날짜별 조건', () => {
+  const at = (id: string, lng: number) => ({ id, name: id, category: '', lat: 35, lng });
+  const places = [at('a', 139.1), at('b', 139.2), at('c', 139.8), at('d', 139.9)];
+  const airport = at('airport', 140.4);
+  const hotel = at('hotel', 139.5);
+
+  it('첫날은 도착 공항에서, 마지막 날은 출발 공항에서 끝난다', () => {
+    const days = buildItinerary(places, 2, hotel, [
+      { start: airport, end: hotel, capacity: 2 },
+      { start: hotel, end: airport, capacity: 2 },
+    ]);
+    expect(days.map((d) => [d.start?.id, d.end?.id])).toEqual([
+      ['airport', 'hotel'],
+      ['hotel', 'airport'],
+    ]);
+    expect(days.flatMap((d) => d.placeIds).sort()).toEqual(['a', 'b', 'c', 'd']);
+    expect(days[0].fromLodgingKm).toBeGreaterThan(0);
+  });
+
+  it('장소 수 0인 날과 장소가 일수보다 적은 날은 빈 일정으로 남는다', () => {
+    const days = buildItinerary([places[0]], 3, undefined, [
+      { start: airport, capacity: 0 },
+      { capacity: 1 },
+      { end: airport, capacity: 0 },
+    ]);
+    expect(days.map((d) => d.placeIds)).toEqual([[], ['a'], []]);
+    expect(days[0]).toMatchObject({ totalKm: 0 });
+    expect(days[0].start).toBeUndefined();
+  });
+
+  it('당일 여행은 공항에서 시작해 공항에서 끝난다', () => {
+    const [day] = buildItinerary(places, 1, undefined, [{ start: airport, end: airport, capacity: 4 }]);
+    expect(day.placeIds).toHaveLength(4);
+    expect([day.start?.id, day.end?.id]).toEqual(['airport', 'airport']);
+  });
+
+  it('AI가 날짜별 장소 수를 넘기면 초안을 쓰고, 지키면 시작·끝점을 유지한다', () => {
+    const draft = buildItinerary(places, 2, hotel, [
+      { start: airport, end: hotel, capacity: 1 },
+      { start: hotel, end: airport, capacity: 3 },
+    ]);
+    const over = { days: [{ placeIds: ['a', 'b'] }, { placeIds: ['c', 'd'] }] };
+    expect(mergeAiPlan(draft, places, over, hotel).usedAi).toBe(false);
+
+    const ok = { days: [{ placeIds: ['d'] }, { placeIds: ['a', 'b', 'c'] }] };
+    const merged = mergeAiPlan(draft, places, ok, hotel);
+    expect(merged.usedAi).toBe(true);
+    expect(merged.days[0]).toMatchObject({ start: airport, end: hotel });
+  });
+
+  it('날짜별 값이 없는 예전 일정은 숙소 왕복으로 본다', () => {
+    expect(dayEnds({}, hotel)).toEqual({ start: hotel, end: hotel });
+    expect(dayEnds({ end: airport }, hotel)).toEqual({ start: undefined, end: airport });
   });
 });

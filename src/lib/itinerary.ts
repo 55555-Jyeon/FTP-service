@@ -1,4 +1,5 @@
-import type { ItineraryDay } from '../types';
+import type { ItineraryDay, Place } from '../types';
+import { MAX_TRIP_DAYS } from './trip';
 import { centroidOf, haversineKm, type LatLng } from './geo';
 
 export interface RoutePoint extends LatLng {
@@ -6,8 +7,22 @@ export interface RoutePoint extends LatLng {
 }
 
 export const MIN_DAYS = 1;
-export const MAX_DAYS = 7;
+export const MAX_DAYS = MAX_TRIP_DAYS;
 const MAX_KMEANS_ITERATIONS = 25;
+
+/** 하루의 시작점·끝점 */
+export interface RouteEnds {
+  start?: LatLng;
+  end?: LatLng;
+}
+
+/** 여행 정보가 있을 때 날짜별 조건 */
+export interface DayPlan {
+  start?: Place;
+  end?: Place;
+  /** 그날 방문할 장소 수 */
+  capacity: number;
+}
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
@@ -44,7 +59,7 @@ function pickSeeds(points: RoutePoint[], k: number): LatLng[] {
 }
 
 /** 각 묶음 최소 1개, 최대 capacity개를 지키며 가까운 중심부터 배정 */
-function assignWithCapacity(points: RoutePoint[], centers: LatLng[], capacity: number): number[] {
+function assignWithCapacity(points: RoutePoint[], centers: LatLng[], capacities: number[]): number[] {
   const assignment = new Array<number>(points.length).fill(-1);
   const counts = new Array<number>(centers.length).fill(0);
 
@@ -70,21 +85,20 @@ function assignWithCapacity(points: RoutePoint[], centers: LatLng[], capacity: n
   });
   pairs.sort((a, b) => a.d - b.d || a.i - b.i || a.c - b.c);
   for (const { i, c } of pairs) {
-    if (assignment[i] !== -1 || counts[c] >= capacity) continue;
+    if (assignment[i] !== -1 || counts[c] >= capacities[c]) continue;
     assignment[i] = c;
     counts[c] += 1;
   }
   return assignment;
 }
 
-/** 크기 제한이 있는 k-means. 결과는 묶음별 점 목록 */
-export function clusterBalanced(points: RoutePoint[], k: number): RoutePoint[][] {
-  const capacity = Math.ceil(points.length / k);
-  let centers = pickSeeds(points, k);
+/** 중심을 옮겨 가며 배정을 반복한다 */
+function balance(points: RoutePoint[], seeds: LatLng[], capacities: number[]): RoutePoint[][] {
+  let centers = seeds;
   let assignment: number[] = [];
 
   for (let iter = 0; iter < MAX_KMEANS_ITERATIONS; iter++) {
-    const next = assignWithCapacity(points, centers, capacity);
+    const next = assignWithCapacity(points, centers, capacities);
     const changed = next.some((c, i) => c !== assignment[i]);
     assignment = next;
     if (!changed) break;
@@ -94,50 +108,70 @@ export function clusterBalanced(points: RoutePoint[], k: number): RoutePoint[][]
   return centers.map((_, c) => points.filter((_, i) => assignment[i] === c));
 }
 
+/** 크기 제한이 있는 k-means. 결과는 묶음별 점 목록 */
+export function clusterBalanced(points: RoutePoint[], k: number): RoutePoint[][] {
+  const capacity = Math.ceil(points.length / k);
+  return balance(points, pickSeeds(points, k), new Array<number>(k).fill(capacity));
+}
+
 export function pathLengthKm(path: LatLng[]): number {
   let total = 0;
   for (let i = 1; i < path.length; i++) total += haversineKm(path[i - 1], path[i]);
   return total;
 }
 
-/** 숙소가 있으면 숙소 → 경로 → 숙소 왕복 거리, 없으면 경로 길이 */
-function routeCostKm(route: LatLng[], lodging?: LatLng): number {
+/** 시작점 → 경로 → 끝점 거리. 없는 쪽은 빼고 센다 */
+function routeCostKm(route: LatLng[], { start, end }: RouteEnds): number {
   const inner = pathLengthKm(route);
-  if (!lodging || route.length === 0) return inner;
-  return inner + haversineKm(lodging, route[0]) + haversineKm(route[route.length - 1], lodging);
+  if (route.length === 0) return inner;
+  return (
+    inner + (start ? haversineKm(start, route[0]) : 0) + (end ? haversineKm(route[route.length - 1], end) : 0)
+  );
 }
 
-/**
- * 방문 순서를 정한다. 가까운 곳부터 잇고, 구간 뒤집기(2-opt)로 꼬임을 편다.
- * - 숙소가 없으면 묶음 중심에서 가장 먼 점에서 출발하는 편도 경로
- * - 숙소가 있으면 숙소에서 출발해 숙소로 돌아오는 왕복 경로
- */
-export function orderRoute(points: RoutePoint[], lodging?: LatLng): RoutePoint[] {
-  if (points.length <= (lodging ? 1 : 2)) return [...points];
-
+/** from에서 시작해 가장 가까운 곳을 차례로 잇는다 */
+function chainFrom(points: RoutePoint[], from: LatLng): RoutePoint[] {
   const remaining = [...points];
-  const route: RoutePoint[] = lodging
-    ? []
-    : remaining.splice(indexOfFarthest(remaining, centroidOf(remaining)), 1);
+  const route: RoutePoint[] = [];
   while (remaining.length > 0) {
-    const last: LatLng = route[route.length - 1] ?? lodging!;
+    const last: LatLng = route[route.length - 1] ?? from;
     let best = 0;
     remaining.forEach((p, i) => {
       if (haversineKm(last, p) < haversineKm(last, remaining[best]) - 1e-12) best = i;
     });
     route.push(...remaining.splice(best, 1));
   }
+  return route;
+}
+
+/**
+ * 방문 순서를 정한다. 가까운 곳부터 잇고, 구간 뒤집기(2-opt)로 꼬임을 편다.
+ * - 시작점이 있으면 거기서부터, 끝점만 있으면 끝점에서 거꾸로 잇는다
+ * - 둘 다 없으면 묶음 중심에서 가장 먼 점에서 출발하는 편도 경로
+ */
+export function orderRoute(points: RoutePoint[], ends: RouteEnds = {}): RoutePoint[] {
+  const { start, end } = ends;
+  const anchored = Boolean(start || end);
+  if (points.length <= (anchored ? 1 : 2)) return [...points];
+
+  let route: RoutePoint[];
+  if (start) route = chainFrom(points, start);
+  else if (end) route = chainFrom(points, end).reverse();
+  else {
+    const first = points[indexOfFarthest(points, centroidOf(points))];
+    route = [first, ...chainFrom(points.filter((p) => p !== first), first)];
+  }
 
   let improved = true;
-  let currentLength = routeCostKm(route, lodging);
+  let currentLength = routeCostKm(route, ends);
   while (improved) {
     improved = false;
     for (let a = 0; a < route.length - 1; a++) {
       for (let b = a + 1; b < route.length; b++) {
         const candidate = [...route.slice(0, a), ...route.slice(a, b + 1).reverse(), ...route.slice(b + 1)];
-        const candidateLength = routeCostKm(candidate, lodging);
+        const candidateLength = routeCostKm(candidate, ends);
         if (candidateLength < currentLength - 1e-9) {
-          route.splice(0, route.length, ...candidate);
+          route = candidate;
           currentLength = candidateLength;
           improved = true;
         }
@@ -163,23 +197,27 @@ function orderGroups(groups: RoutePoint[][]): RoutePoint[][] {
   return order.map((i) => groups[i]);
 }
 
-/** 숙소가 있으면 숙소 → 첫 장소, 마지막 장소 → 숙소 거리도 담고 하루 합계에 넣는다 */
-export function toItineraryDay(day: number, route: RoutePoint[], lodging?: LatLng): ItineraryDay {
+/** 시작점·끝점이 있으면 그 구간 거리도 담고 하루 합계에 넣는다 */
+export function toItineraryDay(day: number, route: RoutePoint[], ends: RouteEnds = {}): ItineraryDay {
   const legKm = route.slice(1).map((p, i) => round2(haversineKm(route[i], p)));
-  const between = legKm.reduce((sum, d) => sum + d, 0);
-  if (!lodging || route.length === 0) {
-    return { day, placeIds: route.map((p) => p.id), legKm, totalKm: round2(between) };
-  }
-  const fromLodgingKm = round2(haversineKm(lodging, route[0]));
-  const toLodgingKm = round2(haversineKm(route[route.length - 1], lodging));
+  const fromStart = ends.start && route.length > 0 ? round2(haversineKm(ends.start, route[0])) : undefined;
+  const toEnd = ends.end && route.length > 0 ? round2(haversineKm(route[route.length - 1], ends.end)) : undefined;
+  const total = legKm.reduce((sum, d) => sum + d, 0) + (fromStart ?? 0) + (toEnd ?? 0);
   return {
     day,
     placeIds: route.map((p) => p.id),
     legKm,
-    fromLodgingKm,
-    toLodgingKm,
-    totalKm: round2(between + fromLodgingKm + toLodgingKm),
+    ...(fromStart !== undefined ? { fromLodgingKm: fromStart } : {}),
+    ...(toEnd !== undefined ? { toLodgingKm: toEnd } : {}),
+    totalKm: round2(total),
   };
+}
+
+const roundTrip = (lodging?: LatLng): RouteEnds => ({ start: lodging, end: lodging });
+
+/** 그날의 시작점·끝점. 일정에 날짜별 값이 없으면(여행 정보 없는 일정) 숙소 왕복 */
+export function dayEnds(day: { start?: Place; end?: Place } | undefined, lodging?: Place): { start?: Place; end?: Place } {
+  return day?.start || day?.end ? { start: day.start, end: day.end } : { start: lodging, end: lodging };
 }
 
 export function clampDayCount(requested: number, placeCount: number): number {
@@ -187,15 +225,80 @@ export function clampDayCount(requested: number, placeCount: number): number {
   return Math.min(days, Math.max(placeCount, 1));
 }
 
+const withEnds = (day: ItineraryDay, { start, end }: DayPlan): ItineraryDay => ({
+  ...day,
+  ...(day.placeIds.length && start ? { start } : {}),
+  ...(day.placeIds.length && end ? { end } : {}),
+});
+
+/**
+ * 날짜별 조건대로 묶는다. 장소가 없는 날도 빈 일정으로 남긴다.
+ * 첫날·마지막 날 묶음은 각각 도착·출발 지점에서 가까운 장소를 씨앗으로 삼고,
+ * 중간 날은 가까운 묶음 순으로 놓는다.
+ */
+function buildPlannedDays(places: RoutePoint[], plans: DayPlan[]): ItineraryDay[] {
+  const active = plans.map((_, i) => i).filter((i) => plans[i].capacity > 0);
+  const lastDay = plans.length - 1;
+  const seeds = new Map<number, RoutePoint>();
+  const unused = () => places.filter((p) => ![...seeds.values()].includes(p));
+  const nearest = (to: LatLng) =>
+    unused().reduce((best, p) => (haversineKm(p, to) < haversineKm(best, to) ? p : best));
+
+  const firstAnchor = plans[0]?.start;
+  const lastAnchor = plans[lastDay]?.end;
+  if (active.includes(0) && firstAnchor) seeds.set(0, nearest(firstAnchor));
+  if (lastDay > 0 && active.includes(lastDay) && lastAnchor) seeds.set(lastDay, nearest(lastAnchor));
+  for (const i of active) {
+    if (seeds.has(i)) continue;
+    const chosen = [...seeds.values()];
+    const spread = (p: RoutePoint) =>
+      chosen.length ? Math.min(...chosen.map((c) => haversineKm(p, c))) : haversineKm(p, centroidOf(places));
+    seeds.set(i, unused().reduce((best, p) => (spread(p) > spread(best) ? p : best)));
+  }
+
+  const groups = balance(
+    places,
+    active.map((i) => seeds.get(i)!),
+    active.map((i) => plans[i].capacity),
+  );
+  const byDay = new Map(active.map((day, c) => [day, groups[c]]));
+
+  const middle = active.filter((i) => i !== 0 && i !== lastDay);
+  const remaining = middle.map((i) => byDay.get(i)!);
+  let from = centroidOf(byDay.get(0) ?? places);
+  for (const day of middle) {
+    let best = 0;
+    remaining.forEach((g, i) => {
+      if (haversineKm(from, centroidOf(g)) < haversineKm(from, centroidOf(remaining[best])) - 1e-12) best = i;
+    });
+    const [group] = remaining.splice(best, 1);
+    byDay.set(day, group);
+    from = centroidOf(group);
+  }
+
+  return plans.map((plan, i) => {
+    const ends = { start: plan.start, end: plan.end };
+    return withEnds(toItineraryDay(i + 1, orderRoute(byDay.get(i) ?? [], ends), ends), plan);
+  });
+}
+
 /**
  * 장소들을 일수만큼 동선이 짧게 묶고 하루 안의 방문 순서를 정한다. 같은 입력이면 항상 같은 결과.
- * 숙소가 있으면 매일 숙소에서 출발해 숙소로 돌아오는 순서로 정한다.
+ * 숙소가 있으면 매일 숙소에서 출발해 숙소로 돌아온다.
+ * plans(여행 정보가 있을 때)가 있으면 일수·날짜별 장소 수·시작점·끝점을 거기서 가져온다.
  */
-export function buildItinerary(places: RoutePoint[], requestedDays: number, lodging?: LatLng): ItineraryDay[] {
+export function buildItinerary(
+  places: RoutePoint[],
+  requestedDays: number,
+  lodging?: LatLng,
+  plans?: DayPlan[],
+): ItineraryDay[] {
   if (places.length === 0) return [];
+  if (plans?.length) return buildPlannedDays(places, plans);
   const dayCount = clampDayCount(requestedDays, places.length);
   const groups = orderGroups(clusterBalanced(places, dayCount));
-  return groups.map((group, i) => toItineraryDay(i + 1, orderRoute(group, lodging), lodging));
+  const ends = roundTrip(lodging);
+  return groups.map((group, i) => toItineraryDay(i + 1, orderRoute(group, ends), ends));
 }
 
 /* ---------- AI 응답 검증 ---------- */
@@ -247,8 +350,12 @@ export function mergeAiPlan(
 
   const byId = new Map(places.map((p) => [p.id, p]));
   const seen = new Set<string>();
-  for (const day of days as AiPlanDay[]) {
-    if (!day || !Array.isArray(day.placeIds) || day.placeIds.length === 0) return fallback;
+  // 여행 일정은 날짜마다 활동 시간이 달라 초안의 장소 수를 넘길 수 없다
+  const limited = draft.some((d) => d.start || d.end);
+  for (const [i, day] of (days as AiPlanDay[]).entries()) {
+    if (!day || !Array.isArray(day.placeIds)) return fallback;
+    if (day.placeIds.length === 0 && draft[i].placeIds.length > 0) return fallback;
+    if (limited && day.placeIds.length > draft[i].placeIds.length) return fallback;
     for (const id of day.placeIds) {
       if (typeof id !== 'string' || !byId.has(id) || seen.has(id)) return fallback;
       seen.add(id);
@@ -260,8 +367,12 @@ export function mergeAiPlan(
     const route = (day.placeIds as string[]).map((id) => byId.get(id)!);
     const theme = cleanText(day.theme, MAX_THEME_LENGTH);
     const tips = cleanTips(day.tips);
+    const { start, end } = draft[i];
+    const planned = start || end;
+    const ends = planned ? { start, end } : roundTrip(lodging);
     return {
-      ...toItineraryDay(i + 1, route, lodging),
+      ...toItineraryDay(i + 1, route, ends),
+      ...(planned ? { ...(start ? { start } : {}), ...(end ? { end } : {}) } : {}),
       ...(theme ? { theme } : {}),
       ...(tips.length ? { tips } : {}),
     };

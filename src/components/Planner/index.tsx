@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
+import { buildDayPlans } from '../../lib/dayPlans';
 import { buildItinerary, clampDayCount, MAX_DAYS, mergeAiPlan } from '../../lib/itinerary';
 import { buildRecommendRequest, requestAiPlan } from '../../lib/recommendApi';
+import { tripDayCount } from '../../lib/trip';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import type { Folder } from '../../types';
 import { ItineraryView } from '../ItineraryView';
@@ -37,12 +39,15 @@ export function Planner({ folder }: PlannerProps) {
   }, []);
 
   const maxSelectableDays = Math.max(1, Math.min(MAX_DAYS, placeCount));
-  const selectedDays = Math.min(dayCount, maxSelectableDays);
+  // 여행 날짜가 있으면 일수는 날짜에서 정해진다
+  const tripDays = folder.trip ? tripDayCount(folder.trip.startDate, folder.trip.endDate) : 0;
+  const selectedDays = tripDays || Math.min(dayCount, maxSelectableDays);
 
   const handleRecommend = async () => {
     const { id: folderId, places, name, country } = folder;
     const lodging = folder.lodging ?? undefined;
-    const draft = buildItinerary(places, selectedDays, lodging);
+    const plans = folder.trip && buildDayPlans(folder.trip, places.length, lodging);
+    const draft = buildItinerary(places, selectedDays, lodging, plans);
     const createdAt = Date.now();
     const base = { dayCount: selectedDays, ...(lodging ? { lodging } : {}) };
     setItinerary(folderId, { ...base, days: draft, source: 'local', createdAt });
@@ -90,18 +95,24 @@ export function Planner({ folder }: PlannerProps) {
       <div className={styles.controls}>
         <h3>여행 일정</h3>
         <div className={styles.actions}>
-          <select
-            aria-label="여행 일수"
-            value={selectedDays}
-            disabled={placeCount === 0}
-            onChange={(e) => setDayCount(Number(e.target.value))}
-          >
-            {Array.from({ length: maxSelectableDays }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>
-                {n}일
-              </option>
-            ))}
-          </select>
+          {tripDays ? (
+            <span className={styles.days}>
+              {tripDays - 1}박 {tripDays}일
+            </span>
+          ) : (
+            <select
+              aria-label="여행 일수"
+              value={selectedDays}
+              disabled={placeCount === 0}
+              onChange={(e) => setDayCount(Number(e.target.value))}
+            >
+              {Array.from({ length: maxSelectableDays }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n}일
+                </option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
             className={styles.recommend}
@@ -117,8 +128,9 @@ export function Planner({ folder }: PlannerProps) {
       {message && <p className={styles.message}>{message}</p>}
       {!folder.itinerary && placeCount > 0 && (
         <p className={styles.message}>
-          일수를 고르고 추천을 받으면 가까운 곳끼리 하루씩 묶어 드려요.
-          {folder.lodging && ' 매일 숙소에서 출발해 숙소로 돌아오는 순서로 짜요.'}
+          {tripDays ? '추천을 받으면' : '일수를 고르고 추천을 받으면'} 가까운 곳끼리 하루씩 묶어 드려요.
+          {folder.trip && ' 첫날은 도착 공항에서, 마지막 날은 출발 공항에서 끝나요.'}
+          {folder.lodging && ' 숙소를 오가는 순서로 짜요.'}
         </p>
       )}
 

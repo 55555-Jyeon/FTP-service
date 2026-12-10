@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { dayColor } from '../../lib/mapLayers';
-import { BedDouble, ExternalLink, Lightbulb } from 'lucide-react';
+import { BedDouble, ExternalLink, Lightbulb, Plane } from 'lucide-react';
+import { dayEnds } from '../../lib/itinerary';
 import clsx from 'clsx';
 import { buildDirectionsUrl, MAX_WAYPOINTS, type TravelModeType } from '../../lib/googleMaps';
 
@@ -41,19 +42,21 @@ const STATUS_MESSAGES: Partial<Record<FetchStatusType, string>> = {
 interface Stop {
   key: string;
   place: Place;
-  /** 방문 순서. 숙소면 null */
+  /** 방문 순서. 숙소·공항이면 null */
   order: number | null;
   label: string;
 }
 
-/** 일정 카드에 보여 줄 순서. 숙소 왕복이면 숙소 출발 → 장소들 → 숙소 도착 */
-function toStops(route: Place[], lodging?: Place): Stop[] {
+const isAirport = (place: Place) => place.category === '공항';
+
+/** 일정 카드에 보여 줄 순서. 시작점·끝점(숙소·공항)이 있으면 앞뒤에 붙인다 */
+function toStops(route: Place[], { start, end }: { start?: Place; end?: Place }): Stop[] {
   const visits = route.map((place, i) => ({ key: place.id, place, order: i + 1, label: place.category }));
-  if (!lodging || route.length === 0) return visits;
+  if (route.length === 0) return visits;
   return [
-    { key: 'lodging-start', place: lodging, order: null, label: '숙소 출발' },
+    ...(start ? [{ key: 'start', place: start, order: null, label: isAirport(start) ? '도착 공항' : '숙소 출발' }] : []),
     ...visits,
-    { key: 'lodging-end', place: lodging, order: null, label: '숙소 도착' },
+    ...(end ? [{ key: 'end', place: end, order: null, label: isAirport(end) ? '출발 공항' : '숙소 도착' }] : []),
   ];
 }
 
@@ -137,10 +140,14 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
       <ol className={styles.days}>
         {itinerary.days.map((day, dayIndex) => {
           const route = day.placeIds.map((id) => byId.get(id)).filter((p): p is Place => Boolean(p));
-          const stops = toStops(route, itinerary.lodging);
-          // 숙소 왕복이면 직선 거리도 숙소 → … → 숙소 순서로 맞춘다 (받아 온 이동 시간 구간과 같은 순서)
-          const straightKm =
-            stops.length > route.length ? [day.fromLodgingKm ?? 0, ...day.legKm, day.toLodgingKm ?? 0] : day.legKm;
+          const ends = dayEnds(day, itinerary.lodging);
+          const stops = toStops(route, ends);
+          // 직선 거리도 화면 순서(시작점 → … → 끝점)에 맞춘다 (받아 온 이동 시간 구간과 같은 순서)
+          const straightKm = [
+            ...(ends.start ? [day.fromLodgingKm ?? 0] : []),
+            ...day.legKm,
+            ...(ends.end ? [day.toLodgingKm ?? 0] : []),
+          ];
           const legs = travelDays?.[dayIndex] ?? null;
           const totalSec = legs?.reduce((sum, leg) => sum + leg.durationSec, 0);
           const mapUrl = buildDirectionsUrl(
@@ -156,10 +163,13 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
                   {day.theme && <span className={styles.theme}>{day.theme}</span>}
                 </div>
                 <span className={styles.total}>
-                  {route.length}곳 ·{' '}
-                  {legs && totalSec !== undefined
-                    ? `${MODE_LABEL[mode]} ${formatDuration(totalSec)}`
-                    : `직선 ${formatKm(day.totalKm)}`}
+                  {route.length === 0
+                    ? '자유 일정'
+                    : `${route.length}곳 · ${
+                        legs && totalSec !== undefined
+                          ? `${MODE_LABEL[mode]} ${formatDuration(totalSec)}`
+                          : `직선 ${formatKm(day.totalKm)}`
+                      }`}
                 </span>
               </div>
 
@@ -169,11 +179,11 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
                   const next = stops[i + 1]?.place;
                   const leg = legs?.[i];
                   const legUrl = next ? buildDirectionsUrl([place, next], mode) : null;
-                  const isLodging = stop.order === null;
+                  const isAnchor = stop.order === null;
                   return (
                     <li key={`${stop.key}`} className={styles.stop}>
-                      <span className={clsx(styles.order, { [styles.lodgingOrder]: isLodging })}>
-                        {isLodging ? <BedDouble size={14} /> : stop.order}
+                      <span className={clsx(styles.order, { [styles.lodgingOrder]: isAnchor })}>
+                        {!isAnchor ? stop.order : isAirport(place) ? <Plane size={14} /> : <BedDouble size={14} />}
                       </span>
                       <div className={styles.stopInfo}>
                         <span className={styles.stopName}>{place.name}</span>

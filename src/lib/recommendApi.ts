@@ -5,7 +5,13 @@ export interface RecommendRequest {
   country: string;
   /** 있으면 매일 이 숙소에서 출발해 돌아오는 일정 */
   lodging?: Pick<Place, 'name' | 'lat' | 'lng'>;
-  draft: { day: number; places: Pick<Place, 'id' | 'name' | 'category' | 'lat' | 'lng'>[] }[];
+  draft: {
+    day: number;
+    places: Pick<Place, 'id' | 'name' | 'category' | 'lat' | 'lng'>[];
+    /** 여행 일정의 그날 시작·끝 지점 이름 */
+    start?: string;
+    end?: string;
+  }[];
 }
 
 export type RecommendResultType =
@@ -28,6 +34,8 @@ export function buildRecommendRequest(
     ...(lodging ? { lodging: { name: lodging.name, lat: lodging.lat, lng: lodging.lng } } : {}),
     draft: draft.map((day) => ({
       day: day.day,
+      ...(day.start ? { start: day.start.name } : {}),
+      ...(day.end ? { end: day.end.name } : {}),
       places: day.placeIds
         .map((id) => byId.get(id))
         .filter((p): p is Place => Boolean(p))
