@@ -20,7 +20,7 @@ npm run build
 - Vercel 환경 변수에 `GEMINI_API_KEY`를 넣고 재배포하면 AI 보강이 켜진다. 모델은 `GEMINI_MODEL`(기본 `gemini-3.5-flash-lite`)로 바꿀 수 있다.
 - 키가 없으면 API가 501, 무료 한도를 넘으면 429를 돌려주고, 화면은 거리 기반 일정을 보여 준다.
 - 실제 이동 시간(도보·차량)은 OpenRouteService **무료 플랜**을 쓴다(`api/travel-times.ts`). account.heigit.org에서 카드 없이 키를 발급받아
-  Vercel 환경 변수 `ORS_API_KEY`에 넣고 재배포한다. 키가 없으면 직선 거리로 보여 준다. 대중교통 시간은 지원하지 않는다.
+  Vercel 환경 변수 `ORS_API_KEY`에 넣고 재배포한다. 키가 없으면 직선 거리로 보여 준다. 대중교통 시간은 자동으로 가져오지 않고 사용자가 구간별로 입력한다.
 
 ## 구조
 

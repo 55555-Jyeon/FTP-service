@@ -177,3 +177,18 @@ describe('AI 초안 다듬기', () => {
     expect(folderOf(id).itinerary).toBeNull();
   });
 });
+
+describe('대중교통 시간 입력', () => {
+  it('구간별로 저장하고 null이면 지운다', () => {
+    const trip = { originCode: 'ICN', destinationCode: 'HND', startDate: '2027-03-14', endDate: '2027-03-16' };
+    const id = usePlaceStore.getState().createTrip('도쿄', '일본', trip);
+    const saved = () => usePlaceStore.getState().folders.find((f) => f.id === id)?.transitMinutes;
+
+    usePlaceStore.getState().setTransitMinutes(id, 'a>b', 20);
+    usePlaceStore.getState().setTransitMinutes(id, 'b>c', 35);
+    expect(saved()).toEqual({ 'a>b': 20, 'b>c': 35 });
+
+    usePlaceStore.getState().setTransitMinutes(id, 'a>b', null);
+    expect(saved()).toEqual({ 'b>c': 35 });
+  });
+});

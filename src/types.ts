@@ -90,6 +90,8 @@ export interface Folder {
   trip?: TripInfo;
   /** AI 초안에 쓰는 여행 컨셉 */
   concept?: string;
+  /** 사용자가 넣은 구간별 대중교통 시간(분). 키는 transitKey(장소, 장소) */
+  transitMinutes?: Record<string, number>;
   /** AI가 함께 준 예비 후보 */
   spares?: Place[];
   /** 뺀 곳. 다시 추천하지 않는다 */

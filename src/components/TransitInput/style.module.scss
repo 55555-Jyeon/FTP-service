@@ -1,0 +1,21 @@
+@use '../../styles/tokens' as *;
+
+.input {
+  width: 6.5rem;
+  font: inherit;
+  color: $text-main;
+  background: $surface;
+  border: 1px solid $border;
+  border-radius: $radius-sm;
+  padding: 0.15rem 0.45rem;
+
+  &:focus {
+    outline: none;
+    border-color: $primary;
+  }
+}
+
+.invalid,
+.invalid:focus {
+  border-color: $danger;
+}

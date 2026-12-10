@@ -4,6 +4,7 @@ import { BedDouble, ExternalLink, Lightbulb, Plane } from 'lucide-react';
 import { isAirport, legMode, requestDayTravel } from '../../lib/airportLegs';
 import { dayEnds } from '../../lib/itinerary';
 import { SLOT_LABELS } from '../../lib/slots';
+import { sumTransit, transitKey } from '../../lib/transit';
 import clsx from 'clsx';
 import { buildDirectionsUrl, MAX_WAYPOINTS, type TravelModeType } from '../../lib/googleMaps';
 
@@ -16,6 +17,7 @@ import {
 import { usePlaceStore } from '../../store/usePlaceStore';
 import type { DayTravelType, Itinerary, Place } from '../../types';
 import { PlaceActions } from '../PlaceActions';
+import { TransitInput } from '../TransitInput';
 import styles from './style.module.scss';
 
 interface ItineraryViewProps {
@@ -70,6 +72,8 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
   const setTravelTimes = usePlaceStore((s) => s.setTravelTimes);
   const mode = usePlaceStore((s) => s.travelMode);
   const setMode = usePlaceStore((s) => s.setTravelMode);
+  const transitMinutes = usePlaceStore((s) => s.folders.find((f) => f.id === folderId)?.transitMinutes);
+  const setTransitMinutes = usePlaceStore((s) => s.setTransitMinutes);
   const [status, setStatus] = useState<FetchStatusType>(routingNotConfigured ? 'not-configured' : 'idle');
 
   const byId = new Map(places.map((p) => [p.id, p]));
@@ -112,7 +116,7 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
 
   const message =
     mode === 'transit'
-      ? '대중교통 시간은 지원하지 않아 직선 거리로 보여 드려요. 길찾기 링크에서 확인하세요.'
+      ? '대중교통 시간은 자동으로 가져올 수 없어요. 길찾기에서 확인해 칸에 넣으면 합산해 드려요.'
       : travelDays
         ? null
         : STATUS_MESSAGES[status];
@@ -162,6 +166,19 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
           const mapStops = stops.map((s) => s.place).filter((p) => !hasDrivingLeg || !isAirport(p));
           const mapUrl = buildDirectionsUrl(mapStops, mode);
 
+          const transit =
+            mode === 'transit'
+              ? sumTransit(
+                  stops.map((s) => s.place.id),
+                  transitMinutes,
+                )
+              : null;
+          const timeLabel = transit?.entered
+            ? `대중교통 ${formatDuration(transit.minutes * 60)}${transit.missing ? ` · ${transit.missing}구간 미입력` : ''}`
+            : legs && totalSec !== undefined
+              ? `${hasDrivingLeg ? '도보·차량' : MODE_LABEL[mode]} ${formatDuration(totalSec)}`
+              : `직선 ${formatKm(day.totalKm)}`;
+
           return (
             <li key={day.day} className={styles.day} style={{ '--day-color': dayColor(day.day) } as CSSProperties}>
               <div className={styles.dayHead}>
@@ -172,11 +189,7 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
                 <span className={styles.total}>
                   {route.length === 0
                     ? '자유 일정'
-                    : `${route.length}곳 · ${
-                        legs && totalSec !== undefined
-                          ? `${hasDrivingLeg ? '도보·차량' : MODE_LABEL[mode]} ${formatDuration(totalSec)}`
-                          : `직선 ${formatKm(day.totalKm)}`
-                      }`}
+                    : `${route.length}곳 · ${timeLabel}`}
                 </span>
               </div>
 
@@ -213,6 +226,14 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
                               ? `${MODE_LABEL[nextMode]} ${formatDuration(leg.durationSec)} · ${formatKm(leg.distanceM / 1000)}`
                               : `직선 ${formatKm(straightKm[i] ?? 0)}`}
                           </span>
+                          {mode === 'transit' && (
+                            <TransitInput
+                              key={transitKey(place.id, next.id)}
+                              minutes={transitMinutes?.[transitKey(place.id, next.id)]}
+                              label={`${place.name}에서 ${next.name}까지 대중교통 시간`}
+                              onChange={(minutes) => setTransitMinutes(folderId, transitKey(place.id, next.id), minutes)}
+                            />
+                          )}
                           {legUrl && (
                             <a
                               className={styles.legLink}
