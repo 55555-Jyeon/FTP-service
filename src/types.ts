@@ -1,3 +1,5 @@
+import type { SlotType } from './lib/slots';
+
 export interface Place {
   id: string;
   name: string;
@@ -11,6 +13,8 @@ export interface Place {
   pinned?: boolean;
   /** AI가 추천한 이유 한 줄 */
   note?: string;
+  /** 어울리는 시간대. 있으면 방문 순서와 날짜 배분에 반영한다 */
+  slot?: SlotType;
 }
 
 export interface ItineraryDay {

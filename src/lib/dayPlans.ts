@@ -1,6 +1,7 @@
 import type { Place, TripInfo } from '../types';
 import { airportPlace, findAirport } from './airports';
 import type { DayPlan } from './itinerary';
+import { openSlots } from './slots';
 import { allocateCapacities, dayHours } from './trip';
 
 /**
@@ -14,6 +15,7 @@ export function buildDayPlans(trip: TripInfo, placeCount: number, lodging?: Plac
   const airport = airportPlace(found);
   return capacities.map((capacity, i) => ({
     capacity,
+    slots: openSlots(trip, i, capacities.length),
     start: i === 0 ? airport : lodging,
     end: i === capacities.length - 1 ? airport : lodging,
   }));

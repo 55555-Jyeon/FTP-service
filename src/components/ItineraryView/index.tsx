@@ -3,6 +3,7 @@ import { dayColor } from '../../lib/mapLayers';
 import { BedDouble, ExternalLink, Lightbulb, Plane } from 'lucide-react';
 import { isAirport, legMode, requestDayTravel } from '../../lib/airportLegs';
 import { dayEnds } from '../../lib/itinerary';
+import { SLOT_LABELS } from '../../lib/slots';
 import clsx from 'clsx';
 import { buildDirectionsUrl, MAX_WAYPOINTS, type TravelModeType } from '../../lib/googleMaps';
 
@@ -197,6 +198,7 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
                       <div className={styles.stopInfo}>
                         <span className={styles.stopName}>{place.name}</span>
                         <span className={styles.stopCategory}>{stop.label}</span>
+                        {!isAnchor && place.slot && <span className={styles.slot}>{SLOT_LABELS[place.slot]}</span>}
                         {!isAnchor && place.note && <span className={styles.stopNote}>{place.note}</span>}
                         {!isAnchor && (
                           <span className={styles.stopActions}>

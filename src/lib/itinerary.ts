@@ -1,9 +1,11 @@
 import type { ItineraryDay, Place } from '../types';
+import { balanceSlots, isMeal, slotRank, type SlotType } from './slots';
 import { MAX_TRIP_DAYS } from './trip';
 import { centroidOf, haversineKm, type LatLng } from './geo';
 
 export interface RoutePoint extends LatLng {
   id: string;
+  slot?: SlotType;
 }
 
 export const MIN_DAYS = 1;
@@ -22,6 +24,8 @@ export interface DayPlan {
   end?: Place;
   /** 그날 방문할 장소 수 */
   capacity: number;
+  /** 그날 넣을 수 있는 시간대. 없으면 전부 */
+  slots?: SlotType[];
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
@@ -144,12 +148,55 @@ function chainFrom(points: RoutePoint[], from: LatLng): RoutePoint[] {
   return route;
 }
 
+/** 점심과 저녁을 붙여 놓지 않도록 매기는 거리 벌점 */
+const BACK_TO_BACK_MEAL_KM = 5;
+
+/** 시간대가 있는 곳은 그 순서를 지키고, 나머지는 거리가 가장 덜 늘어나는 곳에 끼운다 */
+function orderBySlot(points: RoutePoint[], ends: RouteEnds): RoutePoint[] {
+  const cost = (route: RoutePoint[]) =>
+    routeCostKm(route, ends) +
+    route.filter((p, i) => i > 0 && isMeal(p.slot) && isMeal(route[i - 1].slot)).length * BACK_TO_BACK_MEAL_KM;
+  const inOrder = (route: RoutePoint[]) => {
+    const ranks = route.flatMap((p) => (p.slot ? [slotRank(p.slot)] : []));
+    return ranks.every((rank, i) => i === 0 || ranks[i - 1] <= rank);
+  };
+  const insert = (route: RoutePoint[], point: RoutePoint, at: number) => [
+    ...route.slice(0, at),
+    point,
+    ...route.slice(at),
+  ];
+
+  let route = points.filter((p) => p.slot).sort((a, b) => slotRank(a.slot!) - slotRank(b.slot!));
+  for (const point of points.filter((p) => !p.slot)) {
+    const options = Array.from({ length: route.length + 1 }, (_, i) => insert(route, point, i));
+    route = options.reduce((best, option) => (cost(option) < cost(best) - 1e-9 ? option : best));
+  }
+
+  let improved = true;
+  while (improved) {
+    improved = false;
+    for (let from = 0; from < route.length; from++) {
+      for (let to = 0; to < route.length; to++) {
+        if (from === to) continue;
+        const rest = route.filter((_, i) => i !== from);
+        const candidate = insert(rest, route[from], to);
+        if (inOrder(candidate) && cost(candidate) < cost(route) - 1e-9) {
+          route = candidate;
+          improved = true;
+        }
+      }
+    }
+  }
+  return route;
+}
+
 /**
  * 방문 순서를 정한다. 가까운 곳부터 잇고, 구간 뒤집기(2-opt)로 꼬임을 편다.
  * - 시작점이 있으면 거기서부터, 끝점만 있으면 끝점에서 거꾸로 잇는다
  * - 둘 다 없으면 묶음 중심에서 가장 먼 점에서 출발하는 편도 경로
  */
 export function orderRoute(points: RoutePoint[], ends: RouteEnds = {}): RoutePoint[] {
+  if (points.some((p) => p.slot)) return orderBySlot(points, ends);
   const { start, end } = ends;
   const anchored = Boolean(start || end);
   if (points.length <= (anchored ? 1 : 2)) return [...points];
@@ -256,10 +303,14 @@ function buildPlannedDays(places: RoutePoint[], plans: DayPlan[]): ItineraryDay[
     seeds.set(i, unused().reduce((best, p) => (spread(p) > spread(best) ? p : best)));
   }
 
-  const groups = balance(
+  const clustered = balance(
     places,
     active.map((i) => seeds.get(i)!),
     active.map((i) => plans[i].capacity),
+  );
+  const groups = balanceSlots(
+    clustered,
+    active.map((i) => plans[i].slots),
   );
   const byDay = new Map(active.map((day, c) => [day, groups[c]]));
 

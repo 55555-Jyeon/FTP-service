@@ -22,14 +22,21 @@ const toHours = (time: string | undefined): number | undefined => {
   return Number.isFinite(h) && Number.isFinite(m) ? h + m / 60 : undefined;
 };
 
-/** 날마다 장소를 돌 수 있는 시간. 첫날은 도착 이후, 마지막 날은 출발 전까지만 센다 */
-export function dayHours(trip: TripInfo): number[] {
-  const count = tripDayCount(trip.startDate, trip.endDate);
+/** 그날 돌아다닐 수 있는 시간대. 첫날은 도착 이후, 마지막 날은 출발 전까지만 */
+export function dayWindow(trip: TripInfo, day: number, count: number): { start: number; end: number } {
   const arrival = toHours(trip.arrivalTime);
   const departure = toHours(trip.departureTime);
+  return {
+    start: day === 0 && arrival !== undefined ? Math.max(DAY_START, arrival + AFTER_ARRIVAL) : DAY_START,
+    end: day === count - 1 && departure !== undefined ? Math.min(DAY_END, departure - BEFORE_DEPARTURE) : DAY_END,
+  };
+}
+
+/** 날마다 장소를 돌 수 있는 시간 */
+export function dayHours(trip: TripInfo): number[] {
+  const count = tripDayCount(trip.startDate, trip.endDate);
   return Array.from({ length: count }, (_, i) => {
-    const start = i === 0 && arrival !== undefined ? Math.max(DAY_START, arrival + AFTER_ARRIVAL) : DAY_START;
-    const end = i === count - 1 && departure !== undefined ? Math.min(DAY_END, departure - BEFORE_DEPARTURE) : DAY_END;
+    const { start, end } = dayWindow(trip, i, count);
     return Math.max(0, end - start);
   });
 }

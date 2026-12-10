@@ -237,3 +237,12 @@
 .stopActions {
   flex-basis: 100%;
 }
+
+.slot {
+  font-size: 0.7rem;
+  border: 1px solid $border;
+  border-radius: 999px;
+  padding: 0 0.4rem;
+  color: $text-sub;
+  flex-shrink: 0;
+}

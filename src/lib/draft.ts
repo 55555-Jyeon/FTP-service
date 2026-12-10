@@ -1,6 +1,7 @@
 import type { Place, TripInfo } from '../types';
 import { haversineKm, type LatLng } from './geo';
 import { searchPlaces } from './placeSearch';
+import { parseSlot, type SlotType } from './slots';
 import { dayHours } from './trip';
 
 export const SPARE_COUNT = 6;
@@ -15,6 +16,7 @@ export interface Suggestion {
   localName: string;
   category: string;
   reason: string;
+  slot?: SlotType;
   spare: boolean;
 }
 
@@ -58,6 +60,7 @@ export function parseSuggestions(raw: unknown): Suggestion[] {
       localName: clean(item.localName, 80) || name,
       category: clean(item.category, 20) || '기타',
       reason: clean(item.reason, 80),
+      ...(parseSlot(item.slot) ? { slot: parseSlot(item.slot) } : {}),
       spare: item.spare === true,
     });
   }
@@ -128,6 +131,7 @@ export async function resolveSuggestions(
         lng: match.lng,
         ...(match.address ? { address: match.address } : {}),
         ...(s.reason ? { note: s.reason } : {}),
+        ...(s.slot ? { slot: s.slot } : {}),
       });
     }
     onProgress?.(i + 1, suggestions.length);

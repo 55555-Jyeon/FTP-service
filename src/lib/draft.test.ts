@@ -37,7 +37,7 @@ describe('parseSuggestions', () => {
   it('이름 없는 항목과 중복을 버리고 긴 값은 자른다', () => {
     const list = parseSuggestions({
       places: [
-        { name: ' 센소지 ', localName: '浅草寺', category: '종교시설', reason: 'a'.repeat(200), spare: true },
+        { name: ' 센소지 ', localName: '浅草寺', category: '종교시설', reason: 'a'.repeat(200), spare: true, slot: 'morning' },
         { name: '센소지' },
         { name: '' },
         null,
@@ -45,7 +45,8 @@ describe('parseSuggestions', () => {
       ],
     });
     expect(list.map((s) => s.name)).toEqual(['센소지', '긴자']);
-    expect(list[0]).toMatchObject({ localName: '浅草寺', spare: true });
+    expect(list[0]).toMatchObject({ localName: '浅草寺', spare: true, slot: 'morning' });
+    expect(list[1].slot).toBeUndefined();
     expect(list[0].reason).toHaveLength(80);
     expect(list[1]).toMatchObject({ localName: '긴자', category: '기타', spare: false });
   });
