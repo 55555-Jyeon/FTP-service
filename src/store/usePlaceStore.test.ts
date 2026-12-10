@@ -32,14 +32,17 @@ describe('usePlaceStore', () => {
     expect(usePlaceStore.getState().folders.map((f) => f.id)).toEqual(['folder-sample']);
   });
 
-  it('일정에 영향을 주는 값이 바뀌면 일정을 지우고, 편명만 바뀌면 남긴다', () => {
+  it('구간·날짜가 바뀌면 일정을 지우고, 편명만 바뀌면 남기고, 항공 시각이 바뀌면 다시 계산한다', () => {
     const { setTrip, setItinerary } = usePlaceStore.getState();
     setTrip('folder-sample', trip);
     setItinerary('folder-sample', itinerary);
     setTrip('folder-sample', { ...trip, outboundFlight: 'KE703' });
     expect(folderOf('folder-sample').itinerary).toEqual(itinerary);
 
-    setTrip('folder-sample', { ...trip, arrivalTime: '13:00' }, { name: '새 이름' });
+    setTrip('folder-sample', { ...trip, arrivalTime: '13:00' });
+    expect(folderOf('folder-sample').itinerary?.days).toHaveLength(3);
+
+    setTrip('folder-sample', { ...trip, endDate: '2027-03-17' }, { name: '새 이름' });
     expect(folderOf('folder-sample')).toMatchObject({ name: '새 이름', itinerary: null });
   });
 
@@ -48,14 +51,14 @@ describe('usePlaceStore', () => {
     expect(folderOf('folder-sample')).toMatchObject({ name: '도쿄', country: '日本' });
   });
 
-  it('장소를 담으면 일정이 무효화되고, 같은 장소는 중복으로 담기지 않는다', () => {
+  it('장소를 담으면 일정을 다시 계산하고, 같은 장소는 중복으로 담기지 않는다', () => {
     const { setItinerary, addPlaceToFolder } = usePlaceStore.getState();
     setItinerary('folder-sample', itinerary);
     addPlaceToFolder('folder-sample', place);
     addPlaceToFolder('folder-sample', place);
     const folder = folderOf('folder-sample');
     expect(folder.places.filter((p) => p.id === 'x1')).toHaveLength(1);
-    expect(folder.itinerary).toBeNull();
+    expect(folder.itinerary?.days.flatMap((d) => d.placeIds)).toContain('x1');
   });
 
   it('이동 시간·경로는 같은 일정(createdAt)일 때만 저장된다', () => {
@@ -76,7 +79,7 @@ describe('usePlaceStore', () => {
     });
   });
 
-  it('숙소를 지정하면 같은 장소는 목록에서 빠지고 일정이 무효화되며, 해제할 수 있다', () => {
+  it('숙소를 지정하면 같은 장소는 목록에서 빠지고 일정을 다시 계산하며, 해제할 수 있다', () => {
     const { setItinerary, setLodging } = usePlaceStore.getState();
     const hotel = folderOf('folder-sample').places[0];
     setItinerary('folder-sample', itinerary);
@@ -84,7 +87,7 @@ describe('usePlaceStore', () => {
     let folder = folderOf('folder-sample');
     expect(folder.lodging).toEqual(hotel);
     expect(folder.places.some((p) => p.id === hotel.id)).toBe(false);
-    expect(folder.itinerary).toBeNull();
+    expect(folder.itinerary?.lodging).toEqual(hotel);
 
     setLodging('folder-sample', null);
     folder = folderOf('folder-sample');
@@ -104,13 +107,14 @@ describe('usePlaceStore', () => {
     expect(usePlaceStore.getState().travelMode).toBe('driving');
   });
 
-  it('장소를 지우면 일정이 무효화된다', () => {
+  it('장소를 빼면 뺀 곳에 남고 일정을 다시 계산한다', () => {
     const { setItinerary, removePlaceFromFolder } = usePlaceStore.getState();
     setItinerary('folder-sample', itinerary);
     removePlaceFromFolder('folder-sample', 'p1');
     const folder = folderOf('folder-sample');
     expect(folder.places.some((p) => p.id === 'p1')).toBe(false);
-    expect(folder.itinerary).toBeNull();
+    expect(folder.excluded?.map((p) => p.id)).toEqual(['p1']);
+    expect(folder.itinerary?.days.flatMap((d) => d.placeIds)).not.toContain('p1');
   });
 });
 
@@ -125,5 +129,51 @@ describe('dropAirportWalking', () => {
     const [changed, kept] = dropAirportWalking([withAirport, without]);
     expect(changed.itinerary?.travel).toEqual({ driving: [null] });
     expect(kept).toBe(without);
+  });
+});
+
+describe('AI 초안 다듬기', () => {
+  const ai = (id: string, category = '관광지'): Place => ({ ...spot(id), category });
+  const start = () => {
+    const id = usePlaceStore.getState().createTrip('도쿄', '일본', trip, '먹방');
+    usePlaceStore.getState().applyDraft(id, { places: [ai('a'), ai('b')], spares: [ai('c'), ai('d', '음식점')] });
+    return id;
+  };
+  const ids = (places?: Place[]) => places?.map((p) => p.id);
+
+  it('초안을 반영하면 일정이 생기고 AI가 넣은 곳은 고정이 아니다', () => {
+    const folder = folderOf(start());
+    expect(folder).toMatchObject({ concept: '먹방', places: [{ pinned: false }, { pinned: false }] });
+    expect(folder.itinerary?.days).toHaveLength(3);
+  });
+
+  it('다시 추천하면 꼭 가는 곳은 남고 뺀 곳은 돌아오지 않는다', () => {
+    const id = start();
+    const { togglePinned, removePlaceFromFolder, applyDraft } = usePlaceStore.getState();
+    togglePinned(id, 'a');
+    removePlaceFromFolder(id, 'b');
+    applyDraft(id, { places: [ai('b'), ai('e'), ai('a')], spares: [] });
+    expect(ids(folderOf(id).places)).toEqual(['a', 'e']);
+  });
+
+  it('빈자리는 같은 분류의 예비 후보로 채우고, 뺀 곳은 되살릴 수 있다', () => {
+    const id = start();
+    const { removePlaceFromFolder, fillFromSpare, restorePlace } = usePlaceStore.getState();
+    removePlaceFromFolder(id, 'a');
+    expect(usePlaceStore.getState().lastRemoved).toEqual({ folderId: id, category: '관광지' });
+    fillFromSpare(id, '음식점');
+    expect(ids(folderOf(id).places)).toEqual(['b', 'd']);
+    expect(ids(folderOf(id).spares)).toEqual(['c']);
+
+    restorePlace(id, 'a');
+    expect(folderOf(id).places.at(-1)).toMatchObject({ id: 'a', pinned: true });
+    expect(folderOf(id).excluded).toEqual([]);
+  });
+
+  it('모두 빼면 일정이 비워진다', () => {
+    const id = start();
+    usePlaceStore.getState().removePlaceFromFolder(id, 'a');
+    usePlaceStore.getState().removePlaceFromFolder(id, 'b');
+    expect(folderOf(id).itinerary).toBeNull();
   });
 });

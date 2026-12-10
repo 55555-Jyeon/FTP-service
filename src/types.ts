@@ -7,6 +7,10 @@ export interface Place {
   address?: string;
   /** 표시 이름(name)이 한국어·영어로 바뀐 경우의 현지어 원래 이름 */
   localName?: string;
+  /** false면 AI가 골라 넣은 곳이라 다시 추천 때 바뀔 수 있다. 없거나 true면 꼭 가는 곳 */
+  pinned?: boolean;
+  /** AI가 추천한 이유 한 줄 */
+  note?: string;
 }
 
 export interface ItineraryDay {
@@ -80,6 +84,12 @@ export interface Folder {
   places: Place[];
   /** 여행 구간·날짜 (이전에 만든 폴더에는 없을 수 있음) */
   trip?: TripInfo;
+  /** AI 초안에 쓰는 여행 컨셉 */
+  concept?: string;
+  /** AI가 함께 준 예비 후보 */
+  spares?: Place[];
+  /** 뺀 곳. 다시 추천하지 않는다 */
+  excluded?: Place[];
   /** 숙소. 매일 출발·도착점 (이전 저장 데이터에는 없을 수 있음) */
   lodging?: Place | null;
   /** 마지막으로 만든 일정. 장소·숙소가 바뀌면 null로 무효화 */

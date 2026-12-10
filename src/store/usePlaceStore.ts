@@ -1,20 +1,33 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { TravelModeType } from '../lib/googleMaps';
+import { planItinerary, reroute } from '../lib/reroute';
+import { tripDayCount } from '../lib/trip';
 import type { DayRoutePathType, DayTravelType, Folder, Itinerary, Place, RoutedModeType, TripInfo } from '../types';
 
 export type { Folder, Place } from '../types';
 
 interface PlaceStore {
   folders: Folder[];
-  createTrip: (name: string, country: string, trip: TripInfo) => string;
-  /** 여행 구간·날짜·항공편 저장. 일정에 영향을 주는 값이 바뀌면 일정은 무효화 */
+  createTrip: (name: string, country: string, trip: TripInfo, concept?: string) => string;
+  /** 여행 구간·날짜·항공편 저장. 구간·날짜가 바뀌면 일정을 지우고, 항공 시각이 바뀌면 다시 계산 */
   setTrip: (id: string, trip: TripInfo, labels?: { name?: string; country?: string }) => void;
   renameFolder: (id: string, name: string, country: string) => void;
   removeFolder: (id: string) => void;
   addPlaceToFolder: (folderId: string, place: Place) => void;
   removePlaceFromFolder: (folderId: string, placeId: string) => void;
-  /** 숙소 지정·해제. 저장된 장소 중 같은 곳이면 장소 목록에서 빼고, 일정은 무효화 */
+  /** [꼭 가기] 켜고 끄기 */
+  togglePinned: (folderId: string, placeId: string) => void;
+  /** 뺀 곳을 꼭 가는 곳으로 되살린다 */
+  restorePlace: (folderId: string, placeId: string) => void;
+  /** 예비 후보 하나를 일정에 넣는다. 같은 분류를 우선한다 */
+  fillFromSpare: (folderId: string, category: string) => void;
+  /** AI 초안 반영. 꼭 가는 곳은 두고 나머지를 바꾼 뒤 일정을 짠다 */
+  applyDraft: (folderId: string, draft: { places: Place[]; spares: Place[] }) => void;
+  setConcept: (folderId: string, concept: string) => void;
+  /** 방금 뺀 곳 (빈자리 채우기 안내용, 저장하지 않음) */
+  lastRemoved: { folderId: string; category: string } | null;
+  /** 숙소 지정·해제. 저장된 장소 중 같은 곳이면 장소 목록에서 뺀다 */
   setLodging: (folderId: string, lodging: Place | null) => void;
   setItinerary: (folderId: string, itinerary: Itinerary | null) => void;
   /** 받아 온 이동 시간·도로 경로를 저장. 그 사이 일정이 바뀌었으면(createdAt 불일치) 버린다 */
@@ -30,18 +43,25 @@ interface PlaceStore {
   setTravelMode: (mode: TravelModeType) => void;
 }
 
-/** 바뀌면 일정을 다시 짜야 하는 값 (편명은 메모용이라 제외) */
-const SCHEDULE_KEYS = [
-  'originCode',
-  'destinationCode',
-  'startDate',
-  'endDate',
-  'arrivalTime',
-  'departureTime',
-] as const;
+/** 바뀌면 일정을 지우는 값과 다시 계산하는 값 (편명은 메모용이라 제외) */
+const RESET_KEYS = ['originCode', 'destinationCode', 'startDate', 'endDate'] as const;
+const REROUTE_KEYS = ['arrivalTime', 'departureTime'] as const;
 
-const changesSchedule = (before: TripInfo | undefined, after: TripInfo) =>
-  SCHEDULE_KEYS.some((key) => (before?.[key] ?? '') !== (after[key] ?? ''));
+const differs = (keys: readonly (keyof TripInfo)[], before: TripInfo | undefined, after: TripInfo) =>
+  keys.some((key) => (before?.[key] ?? '') !== (after[key] ?? ''));
+
+function applyTrip(folder: Folder, trip: TripInfo): Folder {
+  const next = { ...folder, trip };
+  // 도착지가 바뀌면 이전 도시의 후보·뺀 곳은 버린다
+  if (folder.trip && folder.trip.destinationCode !== trip.destinationCode) {
+    next.spares = [];
+    next.excluded = [];
+  }
+  if (differs(RESET_KEYS, folder.trip, trip)) return { ...next, itinerary: null };
+  return differs(REROUTE_KEYS, folder.trip, trip) ? reroute(next) : next;
+}
+
+const without = (places: Place[] | undefined, id: string) => (places ?? []).filter((p) => p.id !== id);
 
 let idSeq = 0;
 const createId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(idSeq++).toString(36)}`;
@@ -66,22 +86,16 @@ export const usePlaceStore = create<PlaceStore>()(
     (set) => ({
       folders: [],
 
-      createTrip: (name, country, trip) => {
+      createTrip: (name, country, trip, concept) => {
         const id = createId('folder');
-        set((state) => ({
-          folders: [...state.folders, { id, name, country, trip, places: [], itinerary: null }],
-        }));
+        const folder: Folder = { id, name, country, trip, places: [], itinerary: null };
+        set((state) => ({ folders: [...state.folders, concept ? { ...folder, concept } : folder] }));
         return id;
       },
 
       setTrip: (id, trip, labels) =>
         set((state) => ({
-          folders: updateFolder(state.folders, id, (folder) => ({
-            ...folder,
-            ...labels,
-            trip,
-            itinerary: changesSchedule(folder.trip, trip) ? null : folder.itinerary,
-          })),
+          folders: updateFolder(state.folders, id, (folder) => applyTrip({ ...folder, ...labels }, trip)),
         })),
 
       renameFolder: (id, name, country) =>
@@ -96,27 +110,103 @@ export const usePlaceStore = create<PlaceStore>()(
           folders: updateFolder(state.folders, folderId, (folder) =>
             folder.places.some((saved) => saved.id === place.id) || folder.lodging?.id === place.id
               ? folder
-              : { ...folder, places: [...folder.places, place], itinerary: null },
+              : reroute({
+                  ...folder,
+                  places: [...folder.places, place],
+                  ...(folder.spares ? { spares: without(folder.spares, place.id) } : {}),
+                  ...(folder.excluded ? { excluded: without(folder.excluded, place.id) } : {}),
+                }),
           ),
         })),
 
       removePlaceFromFolder: (folderId, placeId) =>
+        set((state) => {
+          const removed = state.folders.find((f) => f.id === folderId)?.places.find((p) => p.id === placeId);
+          if (!removed) return {};
+          const { pinned: _pinned, ...place } = removed;
+          return {
+            lastRemoved: { folderId, category: removed.category },
+            folders: updateFolder(state.folders, folderId, (folder) =>
+              reroute({
+                ...folder,
+                places: without(folder.places, placeId),
+                excluded: [...without(folder.excluded, placeId), place],
+              }),
+            ),
+          };
+        }),
+
+      togglePinned: (folderId, placeId) =>
         set((state) => ({
           folders: updateFolder(state.folders, folderId, (folder) => ({
             ...folder,
-            places: folder.places.filter((place) => place.id !== placeId),
-            itinerary: null,
+            places: folder.places.map((p) => (p.id === placeId ? { ...p, pinned: p.pinned === false } : p)),
           })),
         })),
 
+      restorePlace: (folderId, placeId) =>
+        set((state) => ({
+          folders: updateFolder(state.folders, folderId, (folder) => {
+            const place = folder.excluded?.find((p) => p.id === placeId);
+            if (!place) return folder;
+            return reroute({
+              ...folder,
+              places: [...folder.places, { ...place, pinned: true }],
+              excluded: without(folder.excluded, placeId),
+            });
+          }),
+        })),
+
+      fillFromSpare: (folderId, category) =>
+        set((state) => ({
+          lastRemoved: null,
+          folders: updateFolder(state.folders, folderId, (folder) => {
+            const spare = folder.spares?.find((p) => p.category === category) ?? folder.spares?.[0];
+            if (!spare) return folder;
+            return reroute({
+              ...folder,
+              places: [...folder.places, { ...spare, pinned: false }],
+              spares: without(folder.spares, spare.id),
+            });
+          }),
+        })),
+
+      applyDraft: (folderId, draft) =>
+        set((state) => ({
+          lastRemoved: null,
+          folders: updateFolder(state.folders, folderId, (folder) => {
+            const kept = folder.places.filter((p) => p.pinned !== false);
+            const skip = new Set([...kept, ...(folder.excluded ?? [])].map((p) => p.id));
+            if (folder.lodging) skip.add(folder.lodging.id);
+            const added = draft.places.filter((p) => !skip.has(p.id)).map((p) => ({ ...p, pinned: false }));
+            const taken = new Set([...skip, ...added.map((p) => p.id)]);
+            const next = {
+              ...folder,
+              places: [...kept, ...added],
+              spares: draft.spares.filter((p) => !taken.has(p.id)),
+            };
+            const days = next.trip ? tripDayCount(next.trip.startDate, next.trip.endDate) : 1;
+            return { ...next, itinerary: planItinerary(next, days) };
+          }),
+        })),
+
+      setConcept: (folderId, concept) =>
+        set((state) => ({
+          folders: updateFolder(state.folders, folderId, (folder) => ({ ...folder, concept })),
+        })),
+
+      lastRemoved: null,
+
       setLodging: (folderId, lodging) =>
         set((state) => ({
-          folders: updateFolder(state.folders, folderId, (folder) => ({
-            ...folder,
-            lodging,
-            places: lodging ? folder.places.filter((p) => p.id !== lodging.id) : folder.places,
-            itinerary: null,
-          })),
+          folders: updateFolder(state.folders, folderId, (folder) =>
+            reroute({
+              ...folder,
+              lodging,
+              places: lodging ? without(folder.places, lodging.id) : folder.places,
+              ...(lodging && folder.spares ? { spares: without(folder.spares, lodging.id) } : {}),
+            }),
+          ),
         })),
 
       setItinerary: (folderId, itinerary) =>
