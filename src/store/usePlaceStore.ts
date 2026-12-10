@@ -25,8 +25,13 @@ interface PlaceStore {
   /** AI 초안 반영. 꼭 가는 곳은 두고 나머지를 바꾼 뒤 일정을 짠다 */
   applyDraft: (folderId: string, draft: { places: Place[]; spares: Place[] }) => void;
   setConcept: (folderId: string, concept: string) => void;
-  /** 구간의 대중교통 시간 저장. null이면 지운다 */
-  setTransitMinutes: (folderId: string, key: string, minutes: number | null) => void;
+  /** 구간의 대중교통 시간 저장. null이면 지운다. 노선은 자동으로 불러온 때만 넘긴다 */
+  setTransitMinutes: (
+    folderId: string,
+    key: string,
+    minutes: number | null,
+    route?: { from: string; lines: string[] },
+  ) => void;
   /** 방금 뺀 곳 (빈자리 채우기 안내용, 저장하지 않음) */
   lastRemoved: { folderId: string; category: string } | null;
   /** 숙소 지정·해제. 저장된 장소 중 같은 곳이면 장소 목록에서 뺀다 */
@@ -197,11 +202,16 @@ export const usePlaceStore = create<PlaceStore>()(
           folders: updateFolder(state.folders, folderId, (folder) => ({ ...folder, concept })),
         })),
 
-      setTransitMinutes: (folderId, key, minutes) =>
+      setTransitMinutes: (folderId, key, minutes, route) =>
         set((state) => ({
           folders: updateFolder(state.folders, folderId, (folder) => {
             const { [key]: _old, ...rest } = folder.transitMinutes ?? {};
-            return { ...folder, transitMinutes: minutes === null ? rest : { ...rest, [key]: minutes } };
+            const { [key]: _oldRoute, ...lines } = folder.transitLines ?? {};
+            return {
+              ...folder,
+              transitMinutes: minutes === null ? rest : { ...rest, [key]: minutes },
+              transitLines: minutes !== null && route ? { ...lines, [key]: route } : lines,
+            };
           }),
         })),
 

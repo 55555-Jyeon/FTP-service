@@ -5,6 +5,7 @@ import { isAirport, legMode, requestDayTravel } from '../../lib/airportLegs';
 import { dayEnds } from '../../lib/itinerary';
 import { SLOT_LABELS } from '../../lib/slots';
 import { sumTransit, transitKey } from '../../lib/transit';
+import { requestTransit, sampleDeparture } from '../../lib/transitApi';
 import clsx from 'clsx';
 import { buildDirectionsUrl, MAX_WAYPOINTS, type TravelModeType } from '../../lib/googleMaps';
 
@@ -75,6 +76,38 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
   const transitMinutes = usePlaceStore((s) => s.folders.find((f) => f.id === folderId)?.transitMinutes);
   const setTransitMinutes = usePlaceStore((s) => s.setTransitMinutes);
   const [status, setStatus] = useState<FetchStatusType>(routingNotConfigured ? 'not-configured' : 'idle');
+  const transitLines = usePlaceStore((s) => s.folders.find((f) => f.id === folderId)?.transitLines);
+  const startDate = usePlaceStore((s) => s.folders.find((f) => f.id === folderId)?.trip?.startDate);
+  const [loadingDay, setLoadingDay] = useState<number | null>(null);
+  const [transitNotice, setTransitNotice] = useState<{ day: number; text: string } | null>(null);
+
+  /** 그날 비어 있는 구간을 하나씩 조회해 채운다 */
+  const fillTransit = async (day: number, legs: [Place, Place][]) => {
+    setLoadingDay(day);
+    setTransitNotice(null);
+    let noRoute = 0;
+    let failure: string | null = null;
+    for (const [from, to] of legs) {
+      const result = await requestTransit(from, to, sampleDeparture(startDate, day, from.lng));
+      if (result.status === 'ok') {
+        setTransitMinutes(folderId, transitKey(from.id, to.id), result.minutes, {
+          from: from.id,
+          lines: result.lines,
+        });
+      } else if (result.status === 'no-route') {
+        noRoute += 1;
+      } else {
+        failure =
+          result.status === 'rate-limited'
+            ? '조회가 잠시 몰렸어요. 조금 뒤에 다시 눌러 주세요.'
+            : '대중교통 시간을 불러오지 못했어요. 직접 넣거나 다시 눌러 주세요.';
+        break;
+      }
+    }
+    const text = failure ?? (noRoute ? `${noRoute}구간은 경로를 찾지 못했어요.` : null);
+    if (text) setTransitNotice({ day, text });
+    setLoadingDay(null);
+  };
 
   const byId = new Map(places.map((p) => [p.id, p]));
   const routedMode = mode === 'transit' ? null : mode;
@@ -116,7 +149,7 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
 
   const message =
     mode === 'transit'
-      ? '대중교통 시간은 자동으로 가져올 수 없어요. 길찾기에서 확인해 칸에 넣으면 합산해 드려요.'
+      ? '시간은 여행 날짜와 같은 요일의 오전 10시 시간표 기준 참고값이에요. 직접 고칠 수 있어요.'
       : travelDays
         ? null
         : STATUS_MESSAGES[status];
@@ -173,6 +206,13 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
                   transitMinutes,
                 )
               : null;
+          const emptyLegs =
+            mode === 'transit'
+              ? stops
+                  .slice(1)
+                  .map((s, i): [Place, Place] => [stops[i].place, s.place])
+                  .filter(([from, to]) => transitMinutes?.[transitKey(from.id, to.id)] === undefined)
+              : [];
           const timeLabel = transit?.entered
             ? `대중교통 ${formatDuration(transit.minutes * 60)}${transit.missing ? ` · ${transit.missing}구간 미입력` : ''}`
             : legs && totalSec !== undefined
@@ -195,6 +235,22 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
 
               {route.length > CROWDED_PLACES && <p className={styles.crowded}>하루에 돌기엔 빡빡해요.</p>}
 
+              {emptyLegs.length > 0 && (
+                <button
+                  type="button"
+                  className={styles.fetchTransit}
+                  disabled={loadingDay !== null}
+                  onClick={() => fillTransit(day.day, emptyLegs)}
+                >
+                  {loadingDay === day.day ? '불러오는 중…' : `대중교통 시간 불러오기 (${emptyLegs.length}구간)`}
+                </button>
+              )}
+              {mode === 'transit' && transitNotice?.day === day.day && (
+                <p className={styles.crowded} role="status">
+                  {transitNotice.text}
+                </p>
+              )}
+
               <ol className={styles.stops}>
                 {stops.map((stop, i) => {
                   const { place } = stop;
@@ -203,6 +259,9 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
                   const nextMode = next ? legMode(mode, place, next) : mode;
                   const legUrl = next ? buildDirectionsUrl([place, next], nextMode) : null;
                   const isAnchor = stop.order === null;
+                  const route = next ? transitLines?.[transitKey(place.id, next.id)] : undefined;
+                  // 반대 방향으로 조회해 둔 값이면 노선 순서를 뒤집는다
+                  const lines = route && (route.from === place.id ? route.lines : [...route.lines].reverse());
                   return (
                     <li key={`${stop.key}`} className={styles.stop}>
                       <span className={clsx(styles.order, { [styles.lodgingOrder]: isAnchor })}>
@@ -245,6 +304,9 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
                               길찾기
                             </a>
                           )}
+                          {mode === 'transit' && lines && (
+                            <span className={styles.lines}>{lines.length ? lines.join(' → ') : '걸어서 이동'}</span>
+                          )}
                         </div>
                       )}
                     </li>
@@ -276,6 +338,15 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
       <p className={styles.note}>
         길찾기 링크를 누르면 출발지·도착지가 채워진 채로 구글 지도(앱이 있으면 앱)가 열려요.
         {travelDays && ' 이동 시간 © openrouteservice.org · OpenStreetMap'}
+        {mode === 'transit' && (
+          <>
+            {' 대중교통 데이터 '}
+            <a href="https://transitous.org/sources/" target="_blank" rel="noopener noreferrer">
+              Transitous 출처
+            </a>
+            {' · © OpenStreetMap'}
+          </>
+        )}
       </p>
     </div>
   );

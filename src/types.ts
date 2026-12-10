@@ -92,6 +92,8 @@ export interface Folder {
   concept?: string;
   /** 사용자가 넣은 구간별 대중교통 시간(분). 키는 transitKey(장소, 장소) */
   transitMinutes?: Record<string, number>;
+  /** 자동으로 불러온 구간의 노선. from은 조회할 때의 출발 장소 id */
+  transitLines?: Record<string, { from: string; lines: string[] }>;
   /** AI가 함께 준 예비 후보 */
   spares?: Place[];
   /** 뺀 곳. 다시 추천하지 않는다 */

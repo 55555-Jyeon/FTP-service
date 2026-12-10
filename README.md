@@ -20,13 +20,16 @@ npm run build
 - Vercel 환경 변수에 `GEMINI_API_KEY`를 넣고 재배포하면 AI 보강이 켜진다. 모델은 `GEMINI_MODEL`(기본 `gemini-3.5-flash-lite`)로 바꿀 수 있다.
 - 키가 없으면 API가 501, 무료 한도를 넘으면 429를 돌려주고, 화면은 거리 기반 일정을 보여 준다.
 - 실제 이동 시간(도보·차량)은 OpenRouteService **무료 플랜**을 쓴다(`api/travel-times.ts`). account.heigit.org에서 카드 없이 키를 발급받아
-  Vercel 환경 변수 `ORS_API_KEY`에 넣고 재배포한다. 키가 없으면 직선 거리로 보여 준다. 대중교통 시간은 자동으로 가져오지 않고 사용자가 구간별로 입력한다.
+  Vercel 환경 변수 `ORS_API_KEY`에 넣고 재배포한다. 키가 없으면 직선 거리로 보여 준다.
+- 대중교통 시간은 [Transitous](https://transitous.org/api/) 무료 API를 쓴다(`api/transit.ts`, 키 없음). 버튼을 눌렀을 때만 조회하고 직접 고칠 수 있다.
+  Transitous는 **오픈소스·비상업 프로젝트만** 쓸 수 있으므로 저장소 공개와 라이선스를 유지해야 한다. [데이터 출처](https://transitous.org/sources/)
 
 ## 구조
 
 ```
 api/recommend.ts           AI 프록시 (키는 서버에만)
 api/travel-times.ts        실제 이동 시간 프록시 (OpenRouteService)
+api/transit.ts             대중교통 시간 프록시 (Transitous)
 api/draft.ts               컨셉에 맞는 장소 추천 (Gemini)
 src/lib/itinerary.ts       동선 묶기(k-means + 경로 정렬) · AI 응답 검증
 src/lib/trip.ts            여행 일수·날짜별 활동 시간·계획 중/지난 여행 분류
@@ -40,6 +43,7 @@ src/lib/googleMaps.ts      구글 지도 길찾기 URL
 src/lib/mapLayers.ts       지도 마커·경로 선 데이터, 일자별 색
 src/lib/recommendApi.ts    /api/recommend 호출
 src/lib/travelTimesApi.ts  /api/travel-times 호출·응답 검증
+src/lib/transitApi.ts      /api/transit 호출, 조회 시각 계산
 src/store/usePlaceStore.ts 폴더·장소·일정 (localStorage 저장)
 src/components/*           화면 컴포넌트
 ```

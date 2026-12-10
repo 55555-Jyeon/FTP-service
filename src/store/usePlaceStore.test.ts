@@ -192,3 +192,19 @@ describe('대중교통 시간 입력', () => {
     expect(saved()).toEqual({ 'b>c': 35 });
   });
 });
+
+describe('setTransitMinutes의 노선', () => {
+  const reset = () =>
+    usePlaceStore.setState({ folders: [{ id: 'f', name: '도쿄', country: '일본', places: [], itinerary: null }] });
+  const folder = () => usePlaceStore.getState().folders[0];
+
+  it('자동으로 불러온 노선을 저장하고, 직접 고치면 지운다', () => {
+    reset();
+    usePlaceStore.getState().setTransitMinutes('f', 'a>b', 26, { from: 'a', lines: ['H'] });
+    expect(folder().transitLines).toEqual({ 'a>b': { from: 'a', lines: ['H'] } });
+
+    usePlaceStore.getState().setTransitMinutes('f', 'a>b', 30);
+    expect(folder().transitMinutes).toEqual({ 'a>b': 30 });
+    expect(folder().transitLines).toEqual({});
+  });
+});
