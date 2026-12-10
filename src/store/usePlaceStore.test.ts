@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { usePlaceStore } from './usePlaceStore';
-import type { Itinerary, Place } from '../types';
+import type { Folder, Itinerary, Place, TripInfo } from '../types';
 
 const initial = usePlaceStore.getState();
 const place: Place = { id: 'x1', name: '테스트', category: '기타', lat: 1, lng: 2 };
@@ -8,23 +8,39 @@ const itinerary: Itinerary = { dayCount: 1, days: [], source: 'local', createdAt
 
 const folderOf = (id: string) => usePlaceStore.getState().folders.find((f) => f.id === id)!;
 
+const spot = (id: string): Place => ({ id, name: id, category: '관광지', lat: 35.6, lng: 139.7 });
+const sample: Folder = {
+  id: 'folder-sample',
+  name: '도쿄',
+  country: '일본',
+  itinerary: null,
+  places: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map(spot),
+};
+const trip: TripInfo = { originCode: 'ICN', destinationCode: 'NRT', startDate: '2027-03-14', endDate: '2027-03-16' };
+
 beforeEach(() => {
-  usePlaceStore.setState(initial, true);
+  usePlaceStore.setState({ ...initial, folders: [sample] }, true);
 });
 
 describe('usePlaceStore', () => {
-  it('폴더를 만들면 선택되고, 삭제하면 다른 폴더가 선택된다', () => {
-    const id = usePlaceStore.getState().addFolder('오사카', '일본');
-    expect(usePlaceStore.getState().selectedFolderId).toBe(id);
-    expect(folderOf(id)).toMatchObject({ name: '오사카', country: '일본', places: [], itinerary: null });
+  it('처음에는 비어 있고, 여행을 만들고 지울 수 있다', () => {
+    expect(initial.folders).toEqual([]);
+    const id = usePlaceStore.getState().createTrip('오사카', '일본', trip);
+    expect(folderOf(id)).toMatchObject({ name: '오사카', country: '일본', trip, places: [], itinerary: null });
 
     usePlaceStore.getState().removeFolder(id);
-    expect(usePlaceStore.getState().selectedFolderId).toBe('folder-sample');
+    expect(usePlaceStore.getState().folders.map((f) => f.id)).toEqual(['folder-sample']);
   });
 
-  it('마지막 폴더를 지우면 선택이 비워진다', () => {
-    usePlaceStore.getState().removeFolder('folder-sample');
-    expect(usePlaceStore.getState()).toMatchObject({ folders: [], selectedFolderId: null });
+  it('일정에 영향을 주는 값이 바뀌면 일정을 지우고, 편명만 바뀌면 남긴다', () => {
+    const { setTrip, setItinerary } = usePlaceStore.getState();
+    setTrip('folder-sample', trip);
+    setItinerary('folder-sample', itinerary);
+    setTrip('folder-sample', { ...trip, outboundFlight: 'KE703' });
+    expect(folderOf('folder-sample').itinerary).toEqual(itinerary);
+
+    setTrip('folder-sample', { ...trip, arrivalTime: '13:00' }, { name: '새 이름' });
+    expect(folderOf('folder-sample')).toMatchObject({ name: '새 이름', itinerary: null });
   });
 
   it('이름을 바꾼다', () => {
