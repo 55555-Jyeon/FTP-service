@@ -1,0 +1,32 @@
+@use '../../styles/tokens' as *;
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+
+  label {
+    font-size: 0.8rem;
+    color: $text-sub;
+  }
+
+  textarea {
+    font: inherit;
+    color: $text-main;
+    background: $surface;
+    border: 1px solid $border;
+    border-radius: $radius-sm;
+    padding: 0.55rem 0.7rem;
+    resize: vertical;
+
+    &:focus {
+      outline: none;
+      border-color: $primary;
+    }
+  }
+
+  p {
+    font-size: 0.72rem;
+    color: $text-sub;
+  }
+}

@@ -1,0 +1,25 @@
+@use '../../styles/tokens' as *;
+
+.actions {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.button {
+  @include reset-button;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.75rem;
+  color: $text-sub;
+  border: 1px solid $border;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  white-space: nowrap;
+}
+
+.pinned {
+  color: #fff;
+  background: $primary;
+  border-color: $primary;
+}

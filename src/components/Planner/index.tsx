@@ -7,6 +7,7 @@ import { tripDayCount } from '../../lib/trip';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import type { Folder } from '../../types';
 import { ItineraryView } from '../ItineraryView';
+import { SparePrompt } from '../SparePrompt';
 import styles from './style.module.scss';
 
 interface PlannerProps {
@@ -119,7 +120,7 @@ export function Planner({ folder }: PlannerProps) {
             disabled={placeCount === 0 || aiStatus === 'loading'}
             onClick={handleRecommend}
           >
-            <Sparkles size={18} /> {folder.itinerary ? '다시 추천 받기' : 'AI 일정 추천 받기'}
+            <Sparkles size={18} /> {folder.concept ? 'AI로 순서 다듬기' : folder.itinerary ? '다시 추천 받기' : 'AI 일정 추천 받기'}
           </button>
         </div>
       </div>
@@ -134,6 +135,7 @@ export function Planner({ folder }: PlannerProps) {
         </p>
       )}
 
+      <SparePrompt folder={folder} />
       {folder.itinerary && <ItineraryView folderId={folder.id} itinerary={folder.itinerary} places={folder.places} />}
     </div>
   );

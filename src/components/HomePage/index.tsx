@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react';
 import { findAirport } from '../../lib/airports';
 import { tripHash } from '../../lib/route';
 import { splitTrips, toDateString } from '../../lib/trip';
+import { useDraftStore } from '../../store/useDraftStore';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import type { Folder } from '../../types';
 import { TripForm, type TripRangeType } from '../TripForm';
@@ -38,20 +39,23 @@ function TripLinks({ folders }: { folders: Folder[] }) {
 export function HomePage() {
   const folders = usePlaceStore((s) => s.folders);
   const createTrip = usePlaceStore((s) => s.createTrip);
+  const startDraft = useDraftStore((s) => s.start);
   const { upcoming, past } = splitTrips(folders, toDateString(new Date()));
   const [next, ...others] = upcoming;
 
-  const handleCreate = (range: TripRangeType) => {
+  const handleCreate = (range: TripRangeType, concept: string) => {
     const destination = findAirport(range.destinationCode);
     if (!destination) return;
-    window.location.hash = tripHash(createTrip(destination.city, destination.country, range));
+    const id = createTrip(destination.city, destination.country, range, concept);
+    if (concept) void startDraft(id);
+    window.location.hash = tripHash(id);
   };
 
   return (
     <div className={styles.home}>
       <section className={styles.search}>
         <h2>어디로 떠나세요?</h2>
-        <TripForm submitLabel="계획 시작" onSubmit={handleCreate} />
+        <TripForm submitLabel="계획 시작" draftLabel="초안 만들기" onSubmit={handleCreate} />
       </section>
 
       {next && (

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { MAX_TRIP_DAYS, tripDayCount } from '../../lib/trip';
 import type { TripInfo } from '../../types';
 import { AirportField } from '../AirportField';
+import { ConceptField } from '../ConceptField';
 import styles from './style.module.scss';
 
 export type TripRangeType = Pick<TripInfo, 'originCode' | 'destinationCode' | 'startDate' | 'endDate'>;
@@ -9,14 +10,17 @@ export type TripRangeType = Pick<TripInfo, 'originCode' | 'destinationCode' | 's
 interface TripFormProps {
   initial?: TripRangeType;
   submitLabel: string;
-  onSubmit: (range: TripRangeType) => void;
+  /** 있으면 여행 컨셉 칸을 보여 주고, 컨셉을 적었을 때 버튼 문구를 이걸로 바꾼다 */
+  draftLabel?: string;
+  onSubmit: (range: TripRangeType, concept: string) => void;
   onCancel?: () => void;
 }
 
 const EMPTY: TripRangeType = { originCode: 'ICN', destinationCode: '', startDate: '', endDate: '' };
 
 /** 출발지·도착지·여행 기간 입력 */
-export function TripForm({ initial = EMPTY, submitLabel, onSubmit, onCancel }: TripFormProps) {
+export function TripForm({ initial = EMPTY, submitLabel, draftLabel, onSubmit, onCancel }: TripFormProps) {
+  const [concept, setConcept] = useState('');
   const [range, setRange] = useState<TripRangeType>({
     originCode: initial.originCode,
     destinationCode: initial.destinationCode,
@@ -39,7 +43,7 @@ export function TripForm({ initial = EMPTY, submitLabel, onSubmit, onCancel }: T
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (canSubmit) onSubmit(range);
+    if (canSubmit) onSubmit(range, concept.trim());
   };
 
   return (
@@ -76,6 +80,8 @@ export function TripForm({ initial = EMPTY, submitLabel, onSubmit, onCancel }: T
         </label>
       </div>
 
+      {draftLabel && <ConceptField value={concept} onChange={setConcept} />}
+
       <div className={styles.footer}>
         <p className={styles.hint}>{problem ?? (dayCount ? `${dayCount - 1}박 ${dayCount}일` : '')}</p>
         {onCancel && (
@@ -84,7 +90,7 @@ export function TripForm({ initial = EMPTY, submitLabel, onSubmit, onCancel }: T
           </button>
         )}
         <button type="submit" className={styles.submit} disabled={!canSubmit}>
-          {submitLabel}
+          {draftLabel && concept.trim() ? draftLabel : submitLabel}
         </button>
       </div>
     </form>

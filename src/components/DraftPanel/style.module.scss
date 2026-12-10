@@ -1,0 +1,47 @@
+@use '../../styles/tokens' as *;
+
+.wrap {
+  background: $surface;
+  border-radius: $radius-sm;
+  padding: 0.9rem;
+  margin-bottom: 1.4rem;
+
+  textarea {
+    background: $card-bg;
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+
+  @include mobile {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.status {
+  margin-right: auto;
+  font-size: 0.85rem;
+  color: $text-sub;
+}
+
+.error {
+  color: $danger;
+}
+
+.button {
+  @include reset-button;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  background: linear-gradient(135deg, $accent-from, $accent-to);
+  border-radius: $radius-sm;
+  padding: 0.6rem 1rem;
+  font-weight: 700;
+  white-space: nowrap;
+}

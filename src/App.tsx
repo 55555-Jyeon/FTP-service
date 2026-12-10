@@ -1,11 +1,22 @@
+import { useEffect } from 'react';
 import { Navigation } from 'lucide-react';
 import { HomePage } from './components/HomePage';
 import { TripPage } from './components/TripPage';
 import { HOME_HASH, useRoute } from './lib/route';
+import { useDraftStore } from './store/useDraftStore';
 import styles from './App.module.scss';
 
 export default function App() {
   const route = useRoute();
+  const tripId = route.name === 'trip' ? route.id : null;
+  const cancelExcept = useDraftStore((s) => s.cancelExcept);
+
+  useEffect(
+    function cancelDraftOfOtherTrips() {
+      cancelExcept(tripId);
+    },
+    [tripId, cancelExcept],
+  );
 
   return (
     <div className={styles.page}>

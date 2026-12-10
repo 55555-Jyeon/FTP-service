@@ -14,6 +14,7 @@ import {
 } from '../../lib/travelTimesApi';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import type { DayTravelType, Itinerary, Place } from '../../types';
+import { PlaceActions } from '../PlaceActions';
 import styles from './style.module.scss';
 
 interface ItineraryViewProps {
@@ -57,6 +58,9 @@ function toStops(route: Place[], { start, end }: { start?: Place; end?: Place })
     ...(end ? [{ key: 'end', place: end, order: null, label: isAirport(end) ? '출발 공항' : '숙소 도착' }] : []),
   ];
 }
+
+/** 하루에 이보다 많으면 빡빡하다고 알려 준다 */
+const CROWDED_PLACES = 6;
 
 /** 서버에 키가 없으면 같은 화면에서 다시 요청하지 않는다 */
 let routingNotConfigured = false;
@@ -175,6 +179,8 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
                 </span>
               </div>
 
+              {route.length > CROWDED_PLACES && <p className={styles.crowded}>하루에 돌기엔 빡빡해요.</p>}
+
               <ol className={styles.stops}>
                 {stops.map((stop, i) => {
                   const { place } = stop;
@@ -191,6 +197,12 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
                       <div className={styles.stopInfo}>
                         <span className={styles.stopName}>{place.name}</span>
                         <span className={styles.stopCategory}>{stop.label}</span>
+                        {!isAnchor && place.note && <span className={styles.stopNote}>{place.note}</span>}
+                        {!isAnchor && (
+                          <span className={styles.stopActions}>
+                            <PlaceActions folderId={folderId} place={place} />
+                          </span>
+                        )}
                       </div>
                       {next && (
                         <div className={styles.leg}>

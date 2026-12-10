@@ -1,0 +1,30 @@
+@use '../../styles/tokens' as *;
+
+.prompt {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px dashed $primary;
+  border-radius: $radius-sm;
+  padding: 0.7rem 0.9rem;
+  margin: 0.75rem 0;
+  font-size: 0.9rem;
+
+  p {
+    margin-right: auto;
+  }
+
+  span {
+    display: block;
+    font-size: 0.78rem;
+    color: $text-sub;
+  }
+
+  button {
+    @include reset-button;
+    background: $primary;
+    border-radius: $radius-sm;
+    padding: 0.4rem 0.9rem;
+    font-weight: 700;
+  }
+}

@@ -105,6 +105,7 @@
 
 .stopInfo {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 0.4rem;
   min-width: 0;
@@ -219,4 +220,20 @@
   font-size: 0.75rem;
   color: $text-sub;
   margin-top: 0.75rem;
+}
+
+.stopNote {
+  flex-basis: 100%;
+  font-size: 0.78rem;
+  color: $text-sub;
+  margin: 0.15rem 0 0.3rem;
+}
+
+.crowded {
+  font-size: 0.8rem;
+  color: $danger;
+}
+
+.stopActions {
+  flex-basis: 100%;
 }
