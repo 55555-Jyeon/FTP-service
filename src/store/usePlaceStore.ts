@@ -49,6 +49,18 @@ const createId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(id
 const updateFolder = (folders: Folder[], id: string, update: (folder: Folder) => Folder) =>
   folders.map((folder) => (folder.id === id ? update(folder) : folder));
 
+/** 버전 1은 공항 구간도 도보로 받았다. 그런 일정의 도보 시간·경로를 지워 다시 받게 한다 */
+export function dropAirportWalking(folders: Folder[]): Folder[] {
+  return folders.map((folder) => {
+    const { itinerary } = folder;
+    const hasAirport = itinerary?.days.some((d) => d.start?.category === '공항' || d.end?.category === '공항');
+    if (!itinerary || !hasAirport) return folder;
+    const { walking: _time, ...travel } = itinerary.travel ?? {};
+    const { walking: _path, ...routePaths } = itinerary.routePaths ?? {};
+    return { ...folder, itinerary: { ...itinerary, travel, routePaths } };
+  });
+}
+
 export const usePlaceStore = create<PlaceStore>()(
   persist(
     (set) => ({
@@ -133,7 +145,11 @@ export const usePlaceStore = create<PlaceStore>()(
     }),
     {
       name: 'ftp-service:places',
-      version: 1,
+      version: 2,
+      migrate: (persisted) => {
+        const state = persisted as PlaceStore;
+        return { ...state, folders: dropAirportWalking(state.folders ?? []) };
+      },
       partialize: (state) => ({
         folders: state.folders,
         travelMode: state.travelMode,

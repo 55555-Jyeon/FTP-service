@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { dayColor } from '../../lib/mapLayers';
 import { BedDouble, ExternalLink, Lightbulb, Plane } from 'lucide-react';
+import { isAirport, legMode, requestDayTravel } from '../../lib/airportLegs';
 import { dayEnds } from '../../lib/itinerary';
 import clsx from 'clsx';
 import { buildDirectionsUrl, MAX_WAYPOINTS, type TravelModeType } from '../../lib/googleMaps';
@@ -8,7 +9,6 @@ import { buildDirectionsUrl, MAX_WAYPOINTS, type TravelModeType } from '../../li
 import {
   formatDuration,
   formatKm,
-  requestTravelTimes,
   toDayCoordinates,
   type TravelTimesResultType,
 } from '../../lib/travelTimesApi';
@@ -47,8 +47,6 @@ interface Stop {
   label: string;
 }
 
-const isAirport = (place: Place) => place.category === '공항';
-
 /** 일정 카드에 보여 줄 순서. 시작점·끝점(숙소·공항)이 있으면 앞뒤에 붙인다 */
 function toStops(route: Place[], { start, end }: { start?: Place; end?: Place }): Stop[] {
   const visits = route.map((place, i) => ({ key: place.id, place, order: i + 1, label: place.category }));
@@ -85,8 +83,12 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
 
       const controller = new AbortController();
       const dayCoordinates = toDayCoordinates(itinerary.days, places, itinerary.lodging);
+      const airportEnds = itinerary.days.map((day) => {
+        const { start, end } = dayEnds(day, itinerary.lodging);
+        return { start: isAirport(start), end: isAirport(end) };
+      });
       setStatus('loading');
-      requestTravelTimes(routedMode, dayCoordinates, controller.signal)
+      requestDayTravel(routedMode, dayCoordinates, airportEnds, controller.signal)
         .then((result) => {
           if (result.status === 'ok') {
             setTravelTimes(folderId, itinerary.createdAt, routedMode, result.days, result.paths);
@@ -150,10 +152,10 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
           ];
           const legs = travelDays?.[dayIndex] ?? null;
           const totalSec = legs?.reduce((sum, leg) => sum + leg.durationSec, 0);
-          const mapUrl = buildDirectionsUrl(
-            stops.map((s) => s.place),
-            mode,
-          );
+          // 도보에서 공항 구간은 차량이라, 하루 전체 도보 링크에서는 공항을 뺀다
+          const hasDrivingLeg = mode === 'walking' && stops.some((s) => isAirport(s.place));
+          const mapStops = stops.map((s) => s.place).filter((p) => !hasDrivingLeg || !isAirport(p));
+          const mapUrl = buildDirectionsUrl(mapStops, mode);
 
           return (
             <li key={day.day} className={styles.day} style={{ '--day-color': dayColor(day.day) } as CSSProperties}>
@@ -167,7 +169,7 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
                     ? '자유 일정'
                     : `${route.length}곳 · ${
                         legs && totalSec !== undefined
-                          ? `${MODE_LABEL[mode]} ${formatDuration(totalSec)}`
+                          ? `${hasDrivingLeg ? '도보·차량' : MODE_LABEL[mode]} ${formatDuration(totalSec)}`
                           : `직선 ${formatKm(day.totalKm)}`
                       }`}
                 </span>
@@ -178,7 +180,8 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
                   const { place } = stop;
                   const next = stops[i + 1]?.place;
                   const leg = legs?.[i];
-                  const legUrl = next ? buildDirectionsUrl([place, next], mode) : null;
+                  const nextMode = next ? legMode(mode, place, next) : mode;
+                  const legUrl = next ? buildDirectionsUrl([place, next], nextMode) : null;
                   const isAnchor = stop.order === null;
                   return (
                     <li key={`${stop.key}`} className={styles.stop}>
@@ -193,7 +196,7 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
                         <div className={styles.leg}>
                           <span>
                             {leg
-                              ? `${MODE_LABEL[mode]} ${formatDuration(leg.durationSec)} · ${formatKm(leg.distanceM / 1000)}`
+                              ? `${MODE_LABEL[nextMode]} ${formatDuration(leg.durationSec)} · ${formatKm(leg.distanceM / 1000)}`
                               : `직선 ${formatKm(straightKm[i] ?? 0)}`}
                           </span>
                           {legUrl && (
@@ -227,7 +230,8 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
               {mapUrl && (
                 <a className={styles.mapLink} href={mapUrl} target="_blank" rel="noopener noreferrer">
                   <ExternalLink size={14} /> 하루 전체 경로 구글 지도로 보기
-                  {stops.length > MAX_WAYPOINTS + 2 && ` (경유지 ${MAX_WAYPOINTS}곳까지)`}
+                  {hasDrivingLeg && ' (공항 구간 제외)'}
+                  {mapStops.length > MAX_WAYPOINTS + 2 && ` (경유지 ${MAX_WAYPOINTS}곳까지)`}
                 </a>
               )}
             </li>

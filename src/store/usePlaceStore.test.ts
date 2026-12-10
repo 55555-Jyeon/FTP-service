@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { usePlaceStore } from './usePlaceStore';
+import { dropAirportWalking, usePlaceStore } from './usePlaceStore';
 import type { Folder, Itinerary, Place, TripInfo } from '../types';
 
 const initial = usePlaceStore.getState();
@@ -111,5 +111,19 @@ describe('usePlaceStore', () => {
     const folder = folderOf('folder-sample');
     expect(folder.places.some((p) => p.id === 'p1')).toBe(false);
     expect(folder.itinerary).toBeNull();
+  });
+});
+
+describe('dropAirportWalking', () => {
+  const day = { day: 1, placeIds: ['p1'], legKm: [], totalKm: 0 };
+  const travel = { walking: [null], driving: [null] };
+
+  it('공항 구간이 있는 일정만 도보 시간·경로를 지운다', () => {
+    const airport = { ...spot('airport-HND'), category: '공항' };
+    const withAirport = { ...sample, itinerary: { ...itinerary, days: [{ ...day, start: airport }], travel } };
+    const without = { ...sample, itinerary: { ...itinerary, days: [day], travel } };
+    const [changed, kept] = dropAirportWalking([withAirport, without]);
+    expect(changed.itinerary?.travel).toEqual({ driving: [null] });
+    expect(kept).toBe(without);
   });
 });

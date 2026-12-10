@@ -65,6 +65,7 @@ export function MapView({ places, lodging, itinerary }: MapViewProps) {
     [places, itinerary, routePaths, lodging],
   );
   const hasRoadLines = layers.lines.some((line) => line.followsRoad);
+  const hasAirport = layers.markers.some((marker) => marker.kind === 'airport');
   const days = itinerary?.days.map((d) => d.day) ?? [];
 
   useEffect(function createMap() {
@@ -166,7 +167,7 @@ export function MapView({ places, lodging, itinerary }: MapViewProps) {
         {!itinerary
           ? '일정을 추천받으면 일자별 색과 방문 순서로 표시돼요.'
           : hasRoadLines
-            ? `숫자는 그날 방문 순서, 실선은 ${travelMode === 'driving' ? '차량' : '도보'} 도로 경로예요. 마커를 누르면 장소 이름이 보여요.`
+            ? `숫자는 그날 방문 순서, 실선은 ${travelMode === 'driving' ? '차량' : '도보'} 도로 경로예요.${travelMode === 'walking' && hasAirport ? ' 공항 구간은 차량 경로예요.' : ''} 마커를 누르면 장소 이름이 보여요.`
             : '숫자는 그날 방문 순서, 점선은 순서대로 이은 직선이에요. 도보·차량을 고르면 도로 경로로 바뀌어요.'}
       </p>
     </div>
