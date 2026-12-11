@@ -80,7 +80,7 @@
 
 .stop {
   display: grid;
-  grid-template-columns: 1.6rem 1fr;
+  grid-template-columns: 1.6rem minmax(0, 1fr) auto;
   column-gap: 0.55rem;
   align-items: center;
 }
@@ -126,7 +126,9 @@
 }
 
 .leg {
-  grid-column: 2;
+  grid-column: 2 / -1;
+  // 손잡이가 뒤에 와도 구간 정보보다 윗줄에 둔다
+  order: 1;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -261,6 +263,10 @@
 
 .stopActions {
   flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
 }
 
 .slot {
@@ -274,4 +280,107 @@
 
 .note a {
   color: $primary;
+}
+
+.handle {
+  @include reset-button;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: $text-sub;
+  border-radius: $radius-sm;
+  cursor: grab;
+  // 터치로 끌 때 화면이 같이 밀리지 않게
+  touch-action: none;
+
+  &:hover {
+    background: $card-bg;
+    color: $text-main;
+  }
+
+  @include mobile {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.dragging {
+  opacity: 0.35;
+}
+
+.over {
+  box-shadow: 0 0 0 2px $primary;
+  border-radius: $radius-sm;
+}
+
+.dragChip {
+  background: $card-bg;
+  border: 1px solid $primary;
+  border-radius: $radius-sm;
+  padding: 0.5rem 0.8rem;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  cursor: grabbing;
+}
+
+.moveButton {
+  @include reset-button;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.75rem;
+  color: $text-sub;
+  border: 1px solid $border;
+  border-radius: 999px;
+  padding: 0.1rem 0.55rem;
+
+  &:hover {
+    color: $text-main;
+    border-color: $primary;
+  }
+
+  @include mobile {
+    min-height: 32px;
+  }
+}
+
+.menu {
+  min-width: 9rem;
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow-y: auto;
+  background: $card-bg;
+  border: 1px solid $border;
+  border-radius: $radius-sm;
+  padding: 0.25rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  z-index: 1100;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 36px;
+  padding: 0 0.6rem;
+  font-size: 0.85rem;
+  border-radius: 6px;
+  cursor: pointer;
+  outline: none;
+
+  &[data-highlighted] {
+    background: rgba($primary, 0.25);
+  }
+
+  &[data-disabled] {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.menuLine {
+  height: 1px;
+  background: $border;
+  margin: 0.25rem 0;
 }

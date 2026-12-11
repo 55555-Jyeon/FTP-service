@@ -1,6 +1,7 @@
 import type { Folder, Itinerary } from '../types';
 import { buildDayPlans } from './dayPlans';
 import { buildItinerary } from './itinerary';
+import { keepOrder } from './manualPlan';
 import { tripDayCount } from './trip';
 
 /** 지금 장소·숙소·여행 정보로 일정을 계산한다. 장소가 없으면 null */
@@ -20,6 +21,9 @@ export function planItinerary(folder: Folder, dayCount: number, now = Date.now()
   };
 }
 
-/** 일정이 있으면 다시 계산한다. 없으면 그대로 둔다 */
-export const reroute = (folder: Folder): Folder =>
-  folder.itinerary ? { ...folder, itinerary: planItinerary(folder, folder.itinerary.dayCount) } : folder;
+/** 일정이 있으면 다시 계산한다(직접 정리한 일정은 순서 유지). 없으면 그대로 둔다 */
+export const reroute = (folder: Folder): Folder => {
+  const { itinerary } = folder;
+  if (!itinerary) return folder;
+  return { ...folder, itinerary: itinerary.manual ? keepOrder(folder) : planItinerary(folder, itinerary.dayCount) };
+};

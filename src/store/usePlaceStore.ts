@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { TravelModeType } from '../lib/googleMaps';
+import { movePlace } from '../lib/manualPlan';
 import { planItinerary, reroute } from '../lib/reroute';
 import { tripDayCount } from '../lib/trip';
 import { isSamePlace } from '../lib/samePlace';
@@ -26,6 +27,8 @@ interface PlaceStore {
   /** AI 초안 반영. 꼭 가는 곳은 두고 나머지를 바꾼 뒤 일정을 짠다 */
   applyDraft: (folderId: string, draft: { places: Place[]; spares: Place[] }) => void;
   setConcept: (folderId: string, concept: string) => void;
+  /** 일정에서 장소를 toDay의 toIndex 자리로 옮긴다 */
+  movePlaceInPlan: (folderId: string, placeId: string, toDay: number, toIndex: number) => void;
   /** 구간의 대중교통 시간 저장. null이면 지운다. 노선은 자동으로 불러온 때만 넘긴다 */
   setTransitMinutes: (
     folderId: string,
@@ -198,9 +201,15 @@ export const usePlaceStore = create<PlaceStore>()(
               places: [...kept, ...added],
               spares: takeNew(draft.spares),
             };
+            if (next.itinerary?.manual) return reroute(next);
             const days = next.trip ? tripDayCount(next.trip.startDate, next.trip.endDate) : 1;
             return { ...next, itinerary: planItinerary(next, days) };
           }),
+        })),
+
+      movePlaceInPlan: (folderId, placeId, toDay, toIndex) =>
+        set((state) => ({
+          folders: updateFolder(state.folders, folderId, (folder) => movePlace(folder, placeId, toDay, toIndex)),
         })),
 
       setConcept: (folderId, concept) =>

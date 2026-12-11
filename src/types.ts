@@ -57,6 +57,8 @@ export interface Itinerary {
   source: ItinerarySourceType;
   summary?: string;
   createdAt: number;
+  /** 손으로 옮긴 일정. 장소가 바뀌어도 순서를 유지한다 */
+  manual?: boolean;
   /** 일정을 만들 때 쓴 숙소. 있으면 매일 숙소 왕복이고, 이동 시간 구간도 숙소 → … → 숙소 순서 */
   lodging?: Place;
   /** 이동 수단별 실제 이동 시간 (받아 온 것만) */

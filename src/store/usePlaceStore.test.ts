@@ -176,6 +176,23 @@ describe('AI 초안 다듬기', () => {
     expect(ids(folderOf(id).spares)).toEqual(['f']);
   });
 
+  it('손으로 옮긴 순서는 장소를 빼거나 다시 추천해도 남는다', () => {
+    const id = start();
+    const state = usePlaceStore.getState();
+    state.togglePinned(id, 'a');
+    state.togglePinned(id, 'b');
+    state.movePlaceInPlan(id, 'b', 3, 0);
+    const day3 = () => folderOf(id).itinerary!.days[2].placeIds;
+    expect(day3()).toContain('b');
+
+    state.applyDraft(id, { places: [ai('e')], spares: [] });
+    expect(folderOf(id).itinerary?.manual).toBe(true);
+    expect(day3()).toContain('b');
+
+    state.removePlaceFromFolder(id, 'e');
+    expect(day3()).toContain('b');
+  });
+
   it('빈자리는 같은 분류의 예비 후보로 채우고, 뺀 곳은 되살릴 수 있다', () => {
     const id = start();
     const { removePlaceFromFolder, fillFromSpare, restorePlace } = usePlaceStore.getState();

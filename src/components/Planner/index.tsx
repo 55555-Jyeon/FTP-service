@@ -47,6 +47,7 @@ export function Planner({ folder, focusDay }: PlannerProps) {
   const selectedDays = tripDays || Math.min(dayCount, maxSelectableDays);
 
   const handleRecommend = async () => {
+    if (folder.itinerary?.manual && !window.confirm('손으로 옮긴 순서가 사라져요. 일정을 다시 짤까요?')) return;
     const { id: folderId, places, name, country } = folder;
     const lodging = folder.lodging ?? undefined;
     const plans = folder.trip && buildDayPlans(folder.trip, places.length, lodging);
@@ -69,7 +70,10 @@ export function Planner({ folder, focusDay }: PlannerProps) {
 
     // 기다리는 사이 장소가 바뀌었거나 다시 추천했으면 버린다
     const current = usePlaceStore.getState().folders.find((f) => f.id === folderId);
-    if (current?.itinerary?.createdAt !== createdAt) return;
+    if (current?.itinerary?.createdAt !== createdAt) {
+      setAiStatus('idle');
+      return;
+    }
 
     if (result.status !== 'ok') {
       setAiStatus(result.status);

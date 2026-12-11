@@ -1,4 +1,15 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useState, type CSSProperties } from 'react';
+import {
+  closestCorners,
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { dayColor } from '../../lib/mapLayers';
 import { BedDouble, ExternalLink, Lightbulb, Plane } from 'lucide-react';
 import { isAirport, legMode, requestDayTravel } from '../../lib/airportLegs';
@@ -19,6 +30,8 @@ import { usePlaceStore } from '../../store/usePlaceStore';
 import type { DayTravelType, Itinerary, Place } from '../../types';
 import { PlaceActions } from '../PlaceActions';
 import { TransitInput } from '../TransitInput';
+import { MoveMenu } from './MoveMenu';
+import { DroppableDay, SortableStop } from './Sortable';
 import styles from './style.module.scss';
 
 interface ItineraryViewProps {
@@ -65,6 +78,10 @@ function toStops(route: Place[], { start, end }: { start?: Place; end?: Place })
   ];
 }
 
+/** 화면 낭독기에 읽어 주는 안내 */
+const DRAG_INSTRUCTIONS =
+  '스페이스나 엔터를 눌러 잡고, 방향키로 옮긴 뒤 다시 눌러 놓으세요. 취소하려면 Esc를 누르세요.';
+
 /** 하루에 이보다 많으면 빡빡하다고 알려 준다 */
 const CROWDED_PLACES = 6;
 
@@ -73,6 +90,15 @@ let routingNotConfigured = false;
 
 export function ItineraryView({ folderId, itinerary, places, focusDay }: ItineraryViewProps) {
   const setTravelTimes = usePlaceStore((s) => s.setTravelTimes);
+  const movePlaceInPlan = usePlaceStore((s) => s.movePlaceInPlan);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  // 키보드로 끌 때 장소가 있는 일자 카드까지 대상이면, 방향키가 장소보다 카드를 먼저 잡는다
+  const [byKeyboard, setByKeyboard] = useState(false);
+  const sensors = useSensors(
+    // 살짝 눌러도 끌리지 않게 조금 움직여야 시작한다
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
   const mode = usePlaceStore((s) => s.travelMode);
   const setMode = usePlaceStore((s) => s.setTravelMode);
   const transitMinutes = usePlaceStore((s) => s.folders.find((f) => f.id === folderId)?.transitMinutes);
@@ -112,6 +138,15 @@ export function ItineraryView({ folderId, itinerary, places, focusDay }: Itinera
   };
 
   const byId = new Map(places.map((p) => [p.id, p]));
+  const dayNumbers = itinerary.days.map((d) => d.day);
+  const nameOf = (id: string | number) => byId.get(String(id))?.name ?? '장소';
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    setDraggingId(null);
+    const target = over?.data.current as { day: number; index?: number } | undefined;
+    // 장소 위에 놓으면 그 자리, 일자 카드의 빈 곳에 놓으면 그날 끝
+    if (target) movePlaceInPlan(folderId, String(active.id), target.day, target.index ?? Infinity);
+  };
   const routedMode = mode === 'transit' ? null : mode;
   const savedTravelDays = routedMode ? itinerary.travel?.[routedMode] : undefined;
   // 모든 날이 실패(null)로 저장돼 있으면 없는 것으로 보고 다시 받는다
@@ -160,7 +195,7 @@ export function ItineraryView({ folderId, itinerary, places, focusDay }: Itinera
     <div className={styles.wrap}>
       <div className={styles.summaryRow}>
         <span className={clsx(styles.badge, { [styles.aiBadge]: itinerary.source === 'ai' })}>
-          {itinerary.source === 'ai' ? 'AI 추천' : '거리 기반'}
+          {itinerary.manual ? '직접 정리' : itinerary.source === 'ai' ? 'AI 추천' : '거리 기반'}
         </span>
         {itinerary.summary && <p className={styles.summary}>{itinerary.summary}</p>}
       </div>
@@ -183,10 +218,34 @@ export function ItineraryView({ folderId, itinerary, places, focusDay }: Itinera
         {message && <p className={styles.modeMessage}>{message}</p>}
       </div>
 
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCorners}
+        onDragStart={({ active, activatorEvent }) => {
+          setDraggingId(String(active.id));
+          setByKeyboard(activatorEvent instanceof KeyboardEvent);
+        }}
+        onDragEnd={handleDragEnd}
+        onDragCancel={() => setDraggingId(null)}
+        accessibility={{
+          screenReaderInstructions: { draggable: DRAG_INSTRUCTIONS },
+          announcements: {
+            onDragStart: ({ active }) => `${nameOf(active.id)}을(를) 잡았어요.`,
+            onDragOver: ({ active, over }) =>
+              over?.data.current ? `${nameOf(active.id)}이(가) Day ${over.data.current.day} 위에 있어요.` : undefined,
+            onDragEnd: ({ active, over }) =>
+              over?.data.current
+                ? `${nameOf(active.id)}을(를) Day ${over.data.current.day}에 놓았어요.`
+                : `${nameOf(active.id)}을(를) 원래 자리에 두었어요.`,
+            onDragCancel: ({ active }) => `${nameOf(active.id)} 옮기기를 취소했어요.`,
+          },
+        }}
+      >
       <ol className={styles.days}>
         {itinerary.days.map((day, dayIndex) => {
           if (focusDay !== null && day.day !== focusDay) return null;
           const route = day.placeIds.map((id) => byId.get(id)).filter((p): p is Place => Boolean(p));
+          const visitCount = route.length;
           const ends = dayEnds(day, itinerary.lodging);
           const stops = toStops(route, ends);
           // 직선 거리도 화면 순서(시작점 → … → 끝점)에 맞춘다 (받아 온 이동 시간 구간과 같은 순서)
@@ -223,7 +282,13 @@ export function ItineraryView({ folderId, itinerary, places, focusDay }: Itinera
               : `직선 ${formatKm(day.totalKm)}`;
 
           return (
-            <li key={day.day} className={styles.day} style={{ '--day-color': dayColor(day.day) } as CSSProperties}>
+            <DroppableDay
+              key={day.day}
+              day={day.day}
+              disabled={byKeyboard && route.length > 0}
+              className={styles.day}
+              style={{ '--day-color': dayColor(day.day) } as CSSProperties}
+            >
               <div className={styles.dayHead}>
                 <div>
                   <span className={styles.dayLabel}>Day {day.day}</span>
@@ -254,6 +319,7 @@ export function ItineraryView({ folderId, itinerary, places, focusDay }: Itinera
                 </p>
               )}
 
+              <SortableContext items={route.map((p) => p.id)} strategy={verticalListSortingStrategy}>
               <ol className={styles.stops}>
                 {stops.map((stop, i) => {
                   const { place } = stop;
@@ -265,8 +331,8 @@ export function ItineraryView({ folderId, itinerary, places, focusDay }: Itinera
                   const route = next ? transitLines?.[transitKey(place.id, next.id)] : undefined;
                   // 반대 방향으로 조회해 둔 값이면 노선 순서를 뒤집는다
                   const lines = route && (route.from === place.id ? route.lines : [...route.lines].reverse());
-                  return (
-                    <li key={`${stop.key}`} className={styles.stop}>
+                  const body = (
+                    <>
                       <span className={clsx(styles.order, { [styles.lodgingOrder]: isAnchor })}>
                         {!isAnchor ? stop.order : isAirport(place) ? <Plane size={14} /> : <BedDouble size={14} />}
                       </span>
@@ -278,6 +344,15 @@ export function ItineraryView({ folderId, itinerary, places, focusDay }: Itinera
                         {!isAnchor && (
                           <span className={styles.stopActions}>
                             <PlaceActions folderId={folderId} place={place} />
+                            <MoveMenu
+                              placeId={place.id}
+                              name={place.name}
+                              day={day.day}
+                              index={(stop.order ?? 1) - 1}
+                              count={visitCount}
+                              days={dayNumbers}
+                              onMove={(toDay, toIndex) => movePlaceInPlan(folderId, place.id, toDay, toIndex)}
+                            />
                           </span>
                         )}
                       </div>
@@ -312,10 +387,22 @@ export function ItineraryView({ folderId, itinerary, places, focusDay }: Itinera
                           )}
                         </div>
                       )}
+                    </>
+                  );
+                  return stop.order === null ? (
+                    <li key={stop.key} className={styles.stop}>
+                      {body}
                     </li>
+                  ) : (
+                    <Fragment key={stop.key}>
+                      <SortableStop id={place.id} name={place.name} day={day.day} index={stop.order - 1}>
+                        {body}
+                      </SortableStop>
+                    </Fragment>
                   );
                 })}
               </ol>
+              </SortableContext>
 
               {day.tips && day.tips.length > 0 && (
                 <ul className={styles.tips}>
@@ -334,10 +421,14 @@ export function ItineraryView({ folderId, itinerary, places, focusDay }: Itinera
                   {mapStops.length > MAX_WAYPOINTS + 2 && ` (경유지 ${MAX_WAYPOINTS}곳까지)`}
                 </a>
               )}
-            </li>
+            </DroppableDay>
           );
         })}
       </ol>
+        <DragOverlay>
+          {draggingId && <div className={styles.dragChip}>{nameOf(draggingId)}</div>}
+        </DragOverlay>
+      </DndContext>
       <p className={styles.note}>
         길찾기 링크를 누르면 출발지·도착지가 채워진 채로 구글 지도(앱이 있으면 앱)가 열려요.
         {travelDays && ' 이동 시간 © openrouteservice.org · OpenStreetMap'}
