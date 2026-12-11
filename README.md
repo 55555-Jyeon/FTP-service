@@ -47,3 +47,12 @@ src/lib/transitApi.ts      /api/transit 호출, 조회 시각 계산
 src/store/usePlaceStore.ts 폴더·장소·일정 (localStorage 저장)
 src/components/*           화면 컴포넌트
 ```
+
+## 로그인과 계정 저장 (선택)
+
+Firebase 설정이 없으면 로그인 버튼이 보이지 않고, 여행은 브라우저에만 저장된다.
+
+1. Firebase 프로젝트에서 웹 앱을 등록하고 Authentication의 Google 로그인과 Firestore를 켠다.
+2. `.env.example`을 `.env.local`로 복사해 값을 채운다. Vercel 환경 변수에도 같은 이름으로 넣고 재배포한다.
+3. Authentication > Settings > Authorized domains에 배포 주소를 추가한다.
+4. Firestore > Rules에 [firestore.rules](firestore.rules) 내용을 붙여 넣고 게시한다.

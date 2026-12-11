@@ -1,3 +1,4 @@
+import { useAccountStore, type AccountStatusType } from '../../store/useAccountStore';
 import { useState } from 'react';
 import clsx from 'clsx';
 import { Plus } from 'lucide-react';
@@ -9,7 +10,15 @@ import styles from './style.module.scss';
 
 type TabType = 'upcoming' | 'past';
 
+const STORAGE_NOTE: Record<AccountStatusType, string> = {
+  off: '여행은 지금 쓰는 이 브라우저에 저장돼요.',
+  loading: '여행은 지금 쓰는 이 브라우저에 저장돼요.',
+  'signed-out': '여행은 지금 쓰는 이 브라우저에 저장돼요. 로그인하면 다른 기기에서도 볼 수 있어요.',
+  'signed-in': '여행은 내 계정에 저장돼요.',
+};
+
 export function MyTripsPage() {
+  const accountStatus = useAccountStore((st) => st.status);
   const folders = usePlaceStore((s) => s.folders);
   const [tab, setTab] = useState<TabType>('upcoming');
   const trips = splitTrips(folders, toDateString(new Date()));
@@ -53,7 +62,7 @@ export function MyTripsPage() {
           ))}
         </ul>
       )}
-      <p className={styles.note}>여행은 지금 쓰는 이 브라우저에 저장돼요.</p>
+      <p className={styles.note}>{STORAGE_NOTE[accountStatus]}</p>
     </div>
   );
 }

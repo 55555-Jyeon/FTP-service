@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Navigation } from 'lucide-react';
 import clsx from 'clsx';
+import { AccountMenu, AccountMessage } from './components/Account';
 import { HomePage } from './components/HomePage';
 import { MyTripsPage } from './components/MyTripsPage';
 import { TripInfoPage } from './components/TripInfoPage';
@@ -27,16 +28,23 @@ export default function App() {
     <>
       <header className={styles.bar}>
         <a className={styles.logo} href={HOME_HASH}>
-          <Navigation size={18} /> Travel Scrap & AI Planner
+          <Navigation size={18} />
+          <span>
+            Travel Scrap<span className={styles.logoRest}> & AI Planner</span>
+          </span>
         </a>
-        <a
-          className={clsx(styles.link, { [styles.current]: route.name === 'trips' })}
-          href={TRIPS_HASH}
-          aria-current={route.name === 'trips' ? 'page' : undefined}
-        >
-          내 여행
-        </a>
+        <div className={styles.actions}>
+          <a
+            className={clsx(styles.link, { [styles.current]: route.name === 'trips' })}
+            href={TRIPS_HASH}
+            aria-current={route.name === 'trips' ? 'page' : undefined}
+          >
+            내 여행
+          </a>
+          <AccountMenu />
+        </div>
       </header>
+      <AccountMessage />
 
       <main className={clsx(styles.page, { [styles.wide]: isPlan })}>
         {route.name === 'trip' ? (

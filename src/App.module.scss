@@ -25,6 +25,19 @@
   white-space: nowrap;
 }
 
+// 좁은 화면에서는 로고를 줄여 오른쪽 버튼 자리를 남긴다
+.logoRest {
+  @include mobile {
+    display: none;
+  }
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .link {
   font-size: 0.85rem;
   font-weight: 600;

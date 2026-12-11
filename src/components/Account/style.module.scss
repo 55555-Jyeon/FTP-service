@@ -1,0 +1,155 @@
+@use '../../styles/tokens' as *;
+
+.signIn,
+.trigger {
+  @include reset-button;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  border: 1px solid $border;
+  border-radius: $radius-sm;
+  white-space: nowrap;
+}
+
+.signIn {
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0 0.8rem;
+}
+
+.trigger {
+  width: 36px;
+}
+
+.saving {
+  font-size: 0.75rem;
+  color: $text-sub;
+  white-space: nowrap;
+}
+
+// 아주 좁은 화면에서는 실패만 보여 준다
+@media (max-width: 360px) {
+  .saving:not(.failed) {
+    display: none;
+  }
+}
+
+.failed {
+  color: $danger;
+}
+
+.menu {
+  min-width: 11rem;
+  background: $card-bg;
+  border: 1px solid $border;
+  border-radius: $radius-sm;
+  padding: 0.25rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  z-index: 1100;
+}
+
+.email {
+  font-size: 0.75rem;
+  color: $text-sub;
+  padding: 0.4rem 0.6rem;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0 0.6rem;
+  font-size: 0.85rem;
+  border-radius: 6px;
+  cursor: pointer;
+  outline: none;
+
+  &[data-highlighted] {
+    background: rgba($primary, 0.25);
+  }
+}
+
+.danger {
+  color: $danger;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 1300;
+}
+
+.dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(420px, calc(100% - 2rem));
+  background: $card-bg;
+  border: 1px solid $border;
+  border-radius: $radius;
+  padding: 1.25rem;
+  z-index: 1301;
+}
+
+.title {
+  font-size: 1.05rem;
+}
+
+.description {
+  margin-top: 0.6rem;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: $text-sub;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.1rem;
+}
+
+.primary,
+.secondary {
+  @include reset-button;
+  min-height: 44px;
+  padding: 0 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border-radius: $radius-sm;
+}
+
+.secondary {
+  border: 1px solid $border;
+}
+
+.primary {
+  background: #2563eb;
+  color: #fff;
+}
+
+.destructive {
+  background: #dc2626;
+}
+
+.message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 1.5rem;
+  font-size: 0.85rem;
+  background: rgba($danger, 0.18);
+  border-bottom: 1px solid rgba($danger, 0.5);
+}
+
+.close {
+  @include reset-button;
+  display: inline-flex;
+  padding: 0.4rem;
+}
