@@ -156,6 +156,26 @@ describe('AI 초안 다듬기', () => {
     expect(ids(folderOf(id).places)).toEqual(['a', 'e']);
   });
 
+  it('지도 ID가 달라도 이름이 같고 가까우면 다시 담지 않는다', () => {
+    const id = start();
+    const { togglePinned, removePlaceFromFolder, applyDraft } = usePlaceStore.getState();
+    togglePinned(id, 'a'); // 꼭 가는 곳
+    removePlaceFromFolder(id, 'b'); // 뺀 곳
+    const copy = (newId: string, name: string, extra: Partial<Place> = {}): Place => ({ ...ai(newId), name, ...extra });
+    applyDraft(id, {
+      places: [
+        copy('a2', ' A ', { lat: 35.601 }), // 110m 거리, 띄어쓰기·대소문자만 다름
+        copy('b2', '비', { localName: 'b' }), // 현지어 이름이 같음
+        copy('far', 'a', { lat: 35.7 }), // 이름은 같지만 11km 떨어진 다른 곳
+        copy('e', 'e'),
+        copy('e2', 'e'), // 추천 안에서 겹침
+      ],
+      spares: [copy('e3', 'e'), copy('f', 'f')],
+    });
+    expect(ids(folderOf(id).places)).toEqual(['a', 'far', 'e']);
+    expect(ids(folderOf(id).spares)).toEqual(['f']);
+  });
+
   it('빈자리는 같은 분류의 예비 후보로 채우고, 뺀 곳은 되살릴 수 있다', () => {
     const id = start();
     const { removePlaceFromFolder, fillFromSpare, restorePlace } = usePlaceStore.getState();

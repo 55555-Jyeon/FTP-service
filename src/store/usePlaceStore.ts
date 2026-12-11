@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { TravelModeType } from '../lib/googleMaps';
 import { planItinerary, reroute } from '../lib/reroute';
 import { tripDayCount } from '../lib/trip';
+import { isSamePlace } from '../lib/samePlace';
 import type { DayRoutePathType, DayTravelType, Folder, Itinerary, Place, RoutedModeType, TripInfo } from '../types';
 
 export type { Folder, Place } from '../types';
@@ -183,14 +184,19 @@ export const usePlaceStore = create<PlaceStore>()(
           lastRemoved: null,
           folders: updateFolder(state.folders, folderId, (folder) => {
             const kept = folder.places.filter((p) => p.pinned !== false);
-            const skip = new Set([...kept, ...(folder.excluded ?? [])].map((p) => p.id));
-            if (folder.lodging) skip.add(folder.lodging.id);
-            const added = draft.places.filter((p) => !skip.has(p.id)).map((p) => ({ ...p, pinned: false }));
-            const taken = new Set([...skip, ...added.map((p) => p.id)]);
+            // 이미 담았거나 뺀 곳, 숙소, 추천 안에서 겹치는 곳은 건너뛴다
+            const taken = [...kept, ...(folder.excluded ?? []), ...(folder.lodging ? [folder.lodging] : [])];
+            const takeNew = (candidates: Place[]) =>
+              candidates.filter((p) => {
+                if (taken.some((other) => isSamePlace(other, p))) return false;
+                taken.push(p);
+                return true;
+              });
+            const added = takeNew(draft.places).map((p) => ({ ...p, pinned: false }));
             const next = {
               ...folder,
               places: [...kept, ...added],
-              spares: draft.spares.filter((p) => !taken.has(p.id)),
+              spares: takeNew(draft.spares),
             };
             const days = next.trip ? tripDayCount(next.trip.startDate, next.trip.endDate) : 1;
             return { ...next, itinerary: planItinerary(next, days) };
