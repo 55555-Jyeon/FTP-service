@@ -151,4 +151,10 @@ describe('useAccountStore', () => {
     expect(Object.keys(fake.saved).sort()).toEqual(['a', 'b']);
     expect(useAccountStore.getState().status).toBe('signed-in');
   });
+
+  it('서버의 목록을 받기 전에는 저장됨으로 보이지 않는다', async () => {
+    fake.cloud.watchTrips = () => () => {};
+    await useAccountStore.getState().signIn();
+    expect(useAccountStore.getState().saving).toBe('saving');
+  });
 });

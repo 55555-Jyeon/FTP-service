@@ -105,6 +105,7 @@ export const useAccountStore = create<AccountStore>()((set, get) => {
     const meta = read<SyncMeta>(SYNC_KEY);
     base = meta?.uid === uid ? meta.base : {};
     saveMeta(uid);
+    set({ saving: 'saving' }); // 서버의 목록을 받기 전
 
     const stopWatch = cloud.watchTrips(
       uid,
