@@ -22,11 +22,26 @@ describe('airports', () => {
     expect(searchAirports('일본')).toHaveLength(AIRPORTS.filter((a) => a.country === '일본').length);
   });
 
-  it('도착지는 해외를 앞에 놓는다', () => {
-    const list = searchAirports('', { abroadFirst: true });
-    expect(list).toHaveLength(AIRPORTS.length);
-    expect(list[0].country).toBe('일본');
-    expect(list[list.length - 1].country).toBe('대한민국');
+  it('검색어가 없으면 고른 지역만 준다', () => {
+    const abroad = searchAirports('', { region: 'abroad' });
+    const domestic = searchAirports('', { region: 'domestic' });
+    expect(abroad[0].country).toBe('일본');
+    expect(abroad.some((a) => a.country === '대한민국')).toBe(false);
+    expect(domestic.every((a) => a.country === '대한민국')).toBe(true);
+    expect(abroad.length + domestic.length).toBe(AIRPORTS.length);
+  });
+
+  it('검색어가 있으면 지역과 상관없이 찾고, 고른 지역을 앞에 놓는다', () => {
+    expect(searchAirports('제주', { region: 'abroad' })[0].code).toBe('CJU');
+    const list = searchAirports('국제공항', { region: 'abroad' });
+    expect(list[0].country).not.toBe('대한민국');
+    expect(list.some((a) => a.country === '대한민국')).toBe(true);
+  });
+
+  it('같은 나라는 붙어 있어 국가별로 묶을 수 있다', () => {
+    const countries = AIRPORTS.map((a) => a.country);
+    const groups = countries.filter((c, i) => c !== countries[i - 1]);
+    expect(groups).toHaveLength(new Set(countries).size);
   });
 
   it('표시 이름과 장소로 바꾼다', () => {

@@ -123,21 +123,24 @@ export const findAirport = (code: string): Airport | undefined => BY_CODE.get(co
 
 export const airportLabel = (airport: Airport) => `${airport.city} (${airport.code})`;
 
-const isDomestic = (airport: Airport) => airport.country === '대한민국';
+export type RegionType = 'abroad' | 'domestic';
+
+export const regionOf = (airport: Airport): RegionType => (airport.country === '대한민국' ? 'domestic' : 'abroad');
 
 /**
- * 코드·도시·공항 이름·국가에 검색어가 든 곳 전부. 검색어가 없으면 전체.
- * 코드가 일치하면 맨 앞, abroadFirst면 해외를 국내보다 앞에 놓는다.
+ * 코드·도시·공항 이름·국가에 검색어가 든 곳 전부(코드가 일치하면 맨 앞).
+ * region을 주면 검색어가 없을 때는 그 지역만 보여 주고, 있을 때는 전부 찾되 그 지역을 앞에 놓는다.
  */
-export function searchAirports(query: string, { abroadFirst = false } = {}): Airport[] {
+export function searchAirports(query: string, { region }: { region?: RegionType } = {}): Airport[] {
   const q = query.trim().toLowerCase();
   const matches = AIRPORTS.filter((a) =>
-    [a.code, a.city, a.name, a.country].some((value) => value.toLowerCase().includes(q)),
+    q
+      ? [a.code, a.city, a.name, a.country].some((value) => value.toLowerCase().includes(q))
+      : !region || regionOf(a) === region,
   );
   const exact = (a: Airport) => Number(a.code.toLowerCase() === q);
-  return matches.sort(
-    (a, b) => exact(b) - exact(a) || (abroadFirst ? Number(isDomestic(a)) - Number(isDomestic(b)) : 0),
-  );
+  const preferred = (a: Airport) => Number(!region || regionOf(a) === region);
+  return matches.sort((a, b) => exact(b) - exact(a) || preferred(b) - preferred(a));
 }
 
 /** 동선의 시작·끝점으로 쓸 수 있게 장소 형태로 바꾼다 */

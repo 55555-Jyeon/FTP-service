@@ -13,6 +13,47 @@
   }
 }
 
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  // 전환 버튼이 없는 칸(출발지)과 입력칸 높이를 맞춘다
+  min-height: 1.5rem;
+}
+
+.regions {
+  display: inline-flex;
+  border: 1px solid $border;
+  border-radius: 999px;
+  padding: 1px;
+}
+
+.region {
+  @include reset-button;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  padding: 0 0.6rem;
+  border-radius: 999px;
+  color: $text-sub;
+}
+
+.regionActive {
+  background: $primary;
+  color: #fff;
+}
+
+.group {
+  position: sticky;
+  top: 0;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: $primary;
+  background: $surface;
+  border-bottom: 1px solid $border;
+}
+
 .list {
   position: absolute;
   top: calc(100% + 4px);
@@ -29,6 +70,8 @@
 
 .option {
   @include reset-button;
+  // 방향키로 올라갈 때 국가 제목에 가리지 않게 한다
+  scroll-margin-top: 1.8rem;
   display: flex;
   flex-direction: column;
   width: 100%;
