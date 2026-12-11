@@ -35,6 +35,7 @@ export type DraftResultType =
   | { status: 'ok'; suggestions: Suggestion[] }
   | { status: 'not-configured' }
   | { status: 'rate-limited' }
+  | { status: 'busy' }
   | { status: 'error' };
 
 /** 일정에 넣을 장소 수. 날마다 활동 시간 ÷ 3(최대 4곳) */
@@ -77,6 +78,7 @@ export async function requestDraft(body: DraftRequest, signal?: AbortSignal): Pr
     });
     if (res.status === 501) return { status: 'not-configured' };
     if (res.status === 429) return { status: 'rate-limited' };
+    if (res.status === 503) return { status: 'busy' };
     if (!res.ok) return { status: 'error' };
     const suggestions = parseSuggestions(await res.json());
     return suggestions.length ? { status: 'ok', suggestions } : { status: 'error' };

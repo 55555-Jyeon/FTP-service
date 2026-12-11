@@ -13,9 +13,20 @@ describe('airports', () => {
     expect(searchAirports('일본').length).toBeGreaterThan(3);
   });
 
-  it('빈 검색어는 앞쪽 목록, 없는 말은 빈 목록', () => {
-    expect(searchAirports('', 5)).toHaveLength(5);
+  it('빈 검색어는 전체, 없는 말은 빈 목록', () => {
+    expect(searchAirports('')).toHaveLength(AIRPORTS.length);
     expect(searchAirports('zzzz')).toEqual([]);
+  });
+
+  it('검색 결과를 자르지 않는다', () => {
+    expect(searchAirports('일본')).toHaveLength(AIRPORTS.filter((a) => a.country === '일본').length);
+  });
+
+  it('도착지는 해외를 앞에 놓는다', () => {
+    const list = searchAirports('', { abroadFirst: true });
+    expect(list).toHaveLength(AIRPORTS.length);
+    expect(list[0].country).toBe('일본');
+    expect(list[list.length - 1].country).toBe('대한민국');
   });
 
   it('표시 이름과 장소로 바꾼다', () => {

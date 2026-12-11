@@ -123,14 +123,21 @@ export const findAirport = (code: string): Airport | undefined => BY_CODE.get(co
 
 export const airportLabel = (airport: Airport) => `${airport.city} (${airport.code})`;
 
-/** 코드가 일치하면 맨 앞, 그다음 코드·도시·공항 이름·국가에 검색어가 든 곳 */
-export function searchAirports(query: string, limit = 8): Airport[] {
+const isDomestic = (airport: Airport) => airport.country === '대한민국';
+
+/**
+ * 코드·도시·공항 이름·국가에 검색어가 든 곳 전부. 검색어가 없으면 전체.
+ * 코드가 일치하면 맨 앞, abroadFirst면 해외를 국내보다 앞에 놓는다.
+ */
+export function searchAirports(query: string, { abroadFirst = false } = {}): Airport[] {
   const q = query.trim().toLowerCase();
-  if (!q) return AIRPORTS.slice(0, limit);
   const matches = AIRPORTS.filter((a) =>
     [a.code, a.city, a.name, a.country].some((value) => value.toLowerCase().includes(q)),
   );
-  return matches.sort((a, b) => Number(b.code.toLowerCase() === q) - Number(a.code.toLowerCase() === q)).slice(0, limit);
+  const exact = (a: Airport) => Number(a.code.toLowerCase() === q);
+  return matches.sort(
+    (a, b) => exact(b) - exact(a) || (abroadFirst ? Number(isDomestic(a)) - Number(isDomestic(b)) : 0),
+  );
 }
 
 /** 동선의 시작·끝점으로 쓸 수 있게 장소 형태로 바꾼다 */

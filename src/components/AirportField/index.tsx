@@ -8,16 +8,20 @@ interface AirportFieldProps {
   /** 선택한 공항 코드. 없으면 빈 문자열 */
   value: string;
   placeholder: string;
+  /** 목록에서 해외 공항을 먼저 보여 준다 */
+  abroadFirst?: boolean;
   onChange: (code: string) => void;
 }
 
+const scrollIntoList = (node: HTMLElement | null) => node?.scrollIntoView({ block: 'nearest' });
+
 /** 앱에 든 공항 목록에서 도시·국가·코드로 걸러 고른다 */
-export function AirportField({ label, value, placeholder, onChange }: AirportFieldProps) {
+export function AirportField({ label, value, placeholder, abroadFirst, onChange }: AirportFieldProps) {
   const id = useId();
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const isOpen = query !== null;
-  const options = isOpen ? searchAirports(query) : [];
+  const options = isOpen ? searchAirports(query, { abroadFirst }) : [];
   const selected = findAirport(value);
 
   const open = () => {
@@ -72,6 +76,8 @@ export function AirportField({ label, value, placeholder, onChange }: AirportFie
           {options.map((airport, i) => (
             <li key={airport.code} role="option" aria-selected={i === active}>
               <button
+                // 방향키로 고를 때 목록 밖으로 나간 항목을 보이게 한다
+                ref={i === active ? scrollIntoList : undefined}
                 type="button"
                 tabIndex={-1}
                 className={clsx(styles.option, { [styles.active]: i === active })}

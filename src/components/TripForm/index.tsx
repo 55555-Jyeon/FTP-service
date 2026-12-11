@@ -56,6 +56,7 @@ export function TripForm({ initial = EMPTY, submitLabel, draftLabel, onSubmit, o
           onChange={(code) => set({ originCode: code })}
         />
         <AirportField
+          abroadFirst
           label="도착지"
           placeholder="도시·공항 검색"
           value={destinationCode}

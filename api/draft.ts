@@ -6,6 +6,11 @@ const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const MAX_PLACES = 40;
 const TIMEOUT_MS = 45_000;
+/** Gemini 무료 등급은 붐빌 때 503을 자주 줘서, 간격을 두고 다시 시도한다 */
+const RETRY_DELAYS_MS = [1_000, 2_000, 4_000];
+const BUSY_STATUSES = [500, 503];
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const SYSTEM_PROMPT = `당신은 여행 장소를 골라 주는 플래너입니다. 도시, 일수, 여행 컨셉을 받습니다.
 규칙:
@@ -98,7 +103,7 @@ export default async function handler(req: any, res: any) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const aiRes = await fetch(`${GEMINI_URL}/${model}:generateContent`, {
+    const ask = () => fetch(`${GEMINI_URL}/${model}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
@@ -108,6 +113,16 @@ export default async function handler(req: any, res: any) {
       }),
       signal: controller.signal,
     });
+
+    let aiRes = await ask();
+    for (const delay of RETRY_DELAYS_MS) {
+      if (!BUSY_STATUSES.includes(aiRes.status)) break;
+      await wait(delay);
+      aiRes = await ask();
+    }
+    if (BUSY_STATUSES.includes(aiRes.status)) {
+      return res.status(503).json({ error: 'AI_BUSY' });
+    }
 
     if (aiRes.status === 429) {
       return res.status(429).json({ error: 'AI_RATE_LIMITED' });

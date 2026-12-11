@@ -20,6 +20,7 @@ interface DraftStore {
 const ERRORS = {
   'not-configured': 'AI가 아직 연결되지 않아 초안을 만들지 못했어요. 장소를 직접 담아 주세요.',
   'rate-limited': 'AI 무료 사용량을 잠시 다 썼어요. 잠시 후 다시 시도해 주세요.',
+  busy: 'AI가 지금 많이 붐벼요. 1~2분 뒤에 다시 눌러 주세요.',
   error: 'AI 응답을 받지 못했어요. 다시 시도해 주세요.',
 };
 
