@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowLeft, CalendarDays, Check, Pencil, Trash2, X } from 'lucide-react';
 import { findAirport } from '../../lib/airports';
-import { HOME_HASH } from '../../lib/route';
+import { TRIPS_HASH } from '../../lib/route';
 import { tripDayCount } from '../../lib/trip';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import type { Folder, TripInfo } from '../../types';
@@ -59,19 +59,21 @@ export function TripHeader({ folder }: TripHeaderProps) {
   const handleRemove = () => {
     if (window.confirm(`'${folder.name}' 여행과 저장된 장소 ${folder.places.length}곳을 삭제할까요?`)) {
       removeFolder(folder.id);
-      window.location.hash = HOME_HASH;
+      window.location.hash = TRIPS_HASH;
     }
   };
 
   return (
     <div className={styles.wrap}>
-      <a className={styles.back} href={HOME_HASH}>
-        <ArrowLeft size={16} /> 메인으로
+      <a className={styles.back} href={TRIPS_HASH}>
+        <ArrowLeft size={16} /> 내 여행
       </a>
 
       <div className={styles.header}>
         {editing === 'name' ? (
           <form className={styles.rename} onSubmit={handleRename}>
+            {/* 이름 변경을 누른 직후라 바로 입력할 수 있게 포커스를 옮긴다 */}
+            {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
             <input autoFocus value={name} maxLength={40} aria-label="여행 이름" onChange={(e) => setName(e.target.value)} />
             <button type="submit" className={styles.iconButton} aria-label="저장" disabled={!name.trim()}>
               <Check size={18} />
@@ -82,7 +84,7 @@ export function TripHeader({ folder }: TripHeaderProps) {
           </form>
         ) : (
           <div>
-            <h2>{folder.name}</h2>
+            <h1>{folder.name}</h1>
             <p className={styles.sub}>{trip ? describeTrip(trip) : folder.country}</p>
           </div>
         )}

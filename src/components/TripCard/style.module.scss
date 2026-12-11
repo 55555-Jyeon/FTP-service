@@ -1,0 +1,42 @@
+@use '../../styles/tokens' as *;
+
+.trip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.6rem;
+  align-items: center;
+  background: $card-bg;
+  border: 1px solid $border;
+  border-radius: $radius-sm;
+  padding: 0.8rem 1rem;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    border-color: $primary;
+  }
+}
+
+.name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  small {
+    font-weight: 400;
+    color: $text-sub;
+  }
+}
+
+.meta {
+  grid-column: 1;
+  font-size: 0.8rem;
+  color: $text-sub;
+}
+
+.arrow {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: $text-sub;
+}

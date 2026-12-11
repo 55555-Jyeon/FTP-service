@@ -1,10 +1,5 @@
 @use '../../styles/tokens' as *;
 
-.planner {
-  border-top: 1px solid $border;
-  padding-top: 1.5rem;
-}
-
 .controls {
   display: flex;
   justify-content: space-between;
@@ -12,7 +7,7 @@
   gap: 0.75rem;
   flex-wrap: wrap;
 
-  h3 {
+  h2 {
     font-size: 1.05rem;
   }
 }

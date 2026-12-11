@@ -25,6 +25,8 @@ interface ItineraryViewProps {
   folderId: string;
   itinerary: Itinerary;
   places: Place[];
+  /** 보고 있는 날. null이면 전체 */
+  focusDay: number | null;
 }
 
 type FetchStatusType = 'idle' | 'loading' | Exclude<TravelTimesResultType['status'], 'ok'>;
@@ -69,7 +71,7 @@ const CROWDED_PLACES = 6;
 /** 서버에 키가 없으면 같은 화면에서 다시 요청하지 않는다 */
 let routingNotConfigured = false;
 
-export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProps) {
+export function ItineraryView({ folderId, itinerary, places, focusDay }: ItineraryViewProps) {
   const setTravelTimes = usePlaceStore((s) => s.setTravelTimes);
   const mode = usePlaceStore((s) => s.travelMode);
   const setMode = usePlaceStore((s) => s.setTravelMode);
@@ -183,6 +185,7 @@ export function ItineraryView({ folderId, itinerary, places }: ItineraryViewProp
 
       <ol className={styles.days}>
         {itinerary.days.map((day, dayIndex) => {
+          if (focusDay !== null && day.day !== focusDay) return null;
           const route = day.placeIds.map((id) => byId.get(id)).filter((p): p is Place => Boolean(p));
           const ends = dayEnds(day, itinerary.lodging);
           const stops = toStops(route, ends);

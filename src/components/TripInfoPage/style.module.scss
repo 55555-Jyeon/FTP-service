@@ -1,0 +1,23 @@
+@use '../../styles/tokens' as *;
+
+.content {
+  background: $card-bg;
+  padding: 1.4rem;
+  border-radius: $radius;
+
+  @include mobile {
+    padding: 1rem;
+  }
+}
+
+.toPlan {
+  display: block;
+  text-align: center;
+  margin-top: 1.4rem;
+  background: $primary;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  border-radius: $radius-sm;
+  padding: 0.7rem;
+}

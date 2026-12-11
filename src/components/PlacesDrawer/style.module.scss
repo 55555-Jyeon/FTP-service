@@ -1,0 +1,43 @@
+@use '../../styles/tokens' as *;
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 1200;
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(480px, 100%);
+  overflow-y: auto;
+  background: $card-bg;
+  border-left: 1px solid $border;
+  padding: 0 1rem 2rem;
+  z-index: 1201;
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: $card-bg;
+  padding: 0.9rem 0 0.7rem;
+}
+
+.title {
+  font-size: 1.1rem;
+}
+
+.close {
+  @include reset-button;
+  display: inline-flex;
+  color: $text-sub;
+  padding: 0.3rem;
+}

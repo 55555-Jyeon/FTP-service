@@ -12,6 +12,8 @@ import styles from './style.module.scss';
 
 interface PlannerProps {
   folder: Folder;
+  /** 보고 있는 날. null이면 전체 */
+  focusDay: number | null;
 }
 
 type AiStatusType = 'idle' | 'loading' | 'applied' | 'not-configured' | 'rate-limited' | 'error' | 'invalid';
@@ -27,7 +29,7 @@ const AI_MESSAGES: Record<Exclude<AiStatusType, 'idle' | 'applied'>, string> = {
 /** 하루 4곳 정도를 기준으로 기본 일수를 제안 */
 const suggestDays = (placeCount: number) => clampDayCount(Math.ceil(placeCount / 4), placeCount);
 
-export function Planner({ folder }: PlannerProps) {
+export function Planner({ folder, focusDay }: PlannerProps) {
   const setItinerary = usePlaceStore((s) => s.setItinerary);
   const placeCount = folder.places.length;
 
@@ -94,7 +96,7 @@ export function Planner({ folder }: PlannerProps) {
   return (
     <div className={styles.planner}>
       <div className={styles.controls}>
-        <h3>여행 일정</h3>
+        <h2>여행 일정</h2>
         <div className={styles.actions}>
           {tripDays ? (
             <span className={styles.days}>
@@ -136,7 +138,7 @@ export function Planner({ folder }: PlannerProps) {
       )}
 
       <SparePrompt folder={folder} />
-      {folder.itinerary && <ItineraryView folderId={folder.id} itinerary={folder.itinerary} places={folder.places} />}
+      {folder.itinerary && <ItineraryView folderId={folder.id} itinerary={folder.itinerary} places={folder.places} focusDay={focusDay} />}
     </div>
   );
 }

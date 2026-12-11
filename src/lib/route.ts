@@ -1,15 +1,20 @@
 import { useSyncExternalStore } from 'react';
 
-export type RouteType = { name: 'home' } | { name: 'trip'; id: string };
+export type TripViewType = 'plan' | 'info';
+
+export type RouteType = { name: 'home' } | { name: 'trips' } | { name: 'trip'; id: string; view: TripViewType };
 
 export const HOME_HASH = '#/';
+export const TRIPS_HASH = '#/trips';
 export const tripHash = (id: string) => `#/trip/${encodeURIComponent(id)}`;
+export const tripInfoHash = (id: string) => `${tripHash(id)}/info`;
 
 export function parseRoute(hash: string): RouteType {
-  const match = /^#\/trip\/([^/]+)$/.exec(hash);
+  if (hash === TRIPS_HASH) return { name: 'trips' };
+  const match = /^#\/trip\/([^/]+)(\/info)?$/.exec(hash);
   if (!match) return { name: 'home' };
   try {
-    return { name: 'trip', id: decodeURIComponent(match[1]) };
+    return { name: 'trip', id: decodeURIComponent(match[1]), view: match[2] ? 'info' : 'plan' };
   } catch {
     return { name: 'home' };
   }

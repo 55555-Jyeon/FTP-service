@@ -17,68 +17,34 @@
     padding: 1rem;
   }
 
-  h2 {
-    margin-bottom: 1.1rem;
+  h1 {
+    font-size: 1.5rem;
   }
+}
+
+.lead {
+  color: $text-sub;
+  font-size: 0.9rem;
+  margin: 0.3rem 0 1.1rem;
 }
 
 .section {
-  h3 {
-    margin-bottom: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+
+  h2 {
     font-size: 1rem;
-  }
-
-  ul {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    margin-top: 0.6rem;
-  }
-
-  details {
-    margin-top: 0.8rem;
-  }
-
-  summary {
-    cursor: pointer;
-    color: $text-sub;
-    font-size: 0.9rem;
   }
 }
 
-.trip {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 0.6rem;
-  align-items: center;
-  background: $card-bg;
-  border: 1px solid $border;
-  border-radius: $radius-sm;
-  padding: 0.8rem 1rem;
-  color: inherit;
+.all {
+  align-self: flex-end;
+  font-size: 0.85rem;
+  color: $primary;
   text-decoration: none;
 
   &:hover {
-    border-color: $primary;
+    text-decoration: underline;
   }
-}
-
-.name {
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.meta {
-  grid-column: 1;
-  font-size: 0.8rem;
-  color: $text-sub;
-}
-
-.arrow {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  color: $text-sub;
 }

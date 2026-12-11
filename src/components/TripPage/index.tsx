@@ -1,41 +1,94 @@
-import { useEffect } from 'react';
-import { HOME_HASH } from '../../lib/route';
+import { useEffect, useState } from 'react';
+import clsx from 'clsx';
+import { CalendarDays, Map as MapIcon, Plus } from 'lucide-react';
+import { TRIPS_HASH } from '../../lib/route';
+import { useDraftStore } from '../../store/useDraftStore';
 import { usePlaceStore } from '../../store/usePlaceStore';
-import { DraftPanel } from '../DraftPanel';
-import { FlightCard } from '../FlightCard';
-import { LodgingCard } from '../LodgingCard';
+import { DayTabs } from '../DayTabs';
 import { MapView } from '../MapView';
-import { PlaceList } from '../PlaceList';
-import { PlaceSearch } from '../PlaceSearch';
+import { PlacesDrawer } from '../PlacesDrawer';
+import { PlanHeader } from '../PlanHeader';
 import { Planner } from '../Planner';
-import { TripHeader } from '../TripHeader';
 import styles from './style.module.scss';
+
+/** 모바일에서 보는 쪽. 넓은 화면은 둘을 나란히 보여 준다 */
+type MobileViewType = 'plan' | 'map';
 
 export function TripPage({ id }: { id: string }) {
   const folder = usePlaceStore((s) => s.folders.find((f) => f.id === id));
+  const job = useDraftStore((s) => s.jobs[id]);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [view, setView] = useState<MobileViewType>('plan');
+  const [focusDay, setFocusDay] = useState<number | null>(null);
+  const createdAt = folder?.itinerary?.createdAt;
 
   useEffect(
     function leaveMissingTrip() {
-      if (!folder) window.location.replace(HOME_HASH);
+      if (!folder) window.location.replace(TRIPS_HASH);
     },
     [folder],
   );
 
+  useEffect(
+    function showAllDaysOfNewItinerary() {
+      setFocusDay(null);
+    },
+    [createdAt],
+  );
+
   if (!folder) return null;
 
+  const days = folder.itinerary?.days.map((d) => d.day) ?? [];
+  const hasPins = folder.places.length > 0 || Boolean(folder.lodging);
+
   return (
-    <section className={styles.content}>
-      <TripHeader folder={folder} />
-      {folder.trip && <DraftPanel folder={folder} />}
-      {folder.trip && <FlightCard folderId={folder.id} trip={folder.trip} />}
-      <LodgingCard folder={folder} />
-      <h3 className={styles.heading}>가고 싶은 장소</h3>
-      <PlaceSearch folder={folder} />
-      <PlaceList folder={folder} />
-      {(folder.places.length > 0 || folder.lodging) && (
-        <MapView places={folder.places} lodging={folder.lodging ?? null} itinerary={folder.itinerary} />
+    <>
+      <PlanHeader folder={folder} onAddPlaces={() => setDrawerOpen(true)} />
+      {job && !drawerOpen && (
+        <p className={clsx(styles.job, { [styles.jobError]: job.status === 'error' })} role="status">
+          {job.message}
+        </p>
       )}
-      <Planner folder={folder} />
-    </section>
+
+      <div className={styles.columns}>
+        <div className={clsx(styles.plan, { [styles.hiddenOnMobile]: view !== 'plan' })}>
+          {days.length > 1 && <DayTabs days={days} value={focusDay} label="일정에서 볼 일자" onChange={setFocusDay} />}
+          <Planner folder={folder} focusDay={focusDay} />
+          {folder.places.length === 0 && (
+            <button type="button" className={styles.emptyAdd} onClick={() => setDrawerOpen(true)}>
+              <Plus size={16} /> 장소 담기
+            </button>
+          )}
+        </div>
+
+        <div className={clsx(styles.map, { [styles.hiddenOnMobile]: view !== 'map' })}>
+          {hasPins ? (
+            <MapView
+              places={folder.places}
+              lodging={folder.lodging ?? null}
+              itinerary={folder.itinerary}
+              focusDay={focusDay}
+              onFocusDay={setFocusDay}
+            />
+          ) : (
+            <p className={styles.noMap}>장소를 담으면 지도에 표시돼요.</p>
+          )}
+        </div>
+      </div>
+
+      <nav className={styles.tabbar} aria-label="계획 화면">
+        <button type="button" aria-pressed={view === 'plan'} onClick={() => setView('plan')}>
+          <CalendarDays size={18} /> 일정
+        </button>
+        <button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}>
+          <MapIcon size={18} /> 지도
+        </button>
+        <button type="button" aria-haspopup="dialog" onClick={() => setDrawerOpen(true)}>
+          <Plus size={18} /> 장소 담기
+        </button>
+      </nav>
+
+      <PlacesDrawer folder={folder} open={drawerOpen} onOpenChange={setDrawerOpen} />
+    </>
   );
 }

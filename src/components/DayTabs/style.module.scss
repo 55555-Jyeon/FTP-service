@@ -1,0 +1,32 @@
+@use '../../styles/tokens' as *;
+
+.tabs {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.chip {
+  @include reset-button;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid $border;
+  color: $text-sub;
+}
+
+.active {
+  color: $text-main;
+  border-color: var(--chip-color, #{$primary});
+  background: rgba($border, 0.6);
+}
+
+.dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--chip-color);
+}

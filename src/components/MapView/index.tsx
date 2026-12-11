@@ -1,16 +1,20 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { buildMapLayers, dayColor, type MapMarker } from '../../lib/mapLayers';
+import { buildMapLayers, type MapMarker } from '../../lib/mapLayers';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import type { Itinerary, Place } from '../../types';
+import { DayTabs } from '../DayTabs';
 import styles from './style.module.scss';
 
 interface MapViewProps {
   places: Place[];
   lodging: Place | null;
   itinerary: Itinerary | null;
+  /** 강조해서 볼 날. null이면 전체 */
+  focusDay: number | null;
+  onFocusDay: (day: number | null) => void;
 }
 
 const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -52,11 +56,12 @@ function createIcon(marker: MapMarker, dimmed: boolean): L.DivIcon {
   });
 }
 
-export function MapView({ places, lodging, itinerary }: MapViewProps) {
+export function MapView({ places, lodging, itinerary, focusDay, onFocusDay }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const groupRef = useRef<L.LayerGroup | null>(null);
-  const [focusDay, setFocusDay] = useState<number | null>(null);
+  // 숨겨졌다가(모바일 탭) 다시 보일 때마다 늘려서 지도를 다시 맞춘다
+  const [shownCount, setShownCount] = useState(0);
   const travelMode = usePlaceStore((s) => s.travelMode);
 
   const routePaths = travelMode === 'transit' ? undefined : itinerary?.routePaths?.[travelMode];
@@ -74,19 +79,21 @@ export function MapView({ places, lodging, itinerary }: MapViewProps) {
     L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION, className: styles.tiles }).addTo(map);
     groupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
+    let visible = containerRef.current.clientWidth > 0;
+    const observer = new ResizeObserver(([entry]) => {
+      const nowVisible = entry.contentRect.width > 0;
+      if (nowVisible) map.invalidateSize();
+      if (nowVisible && !visible) setShownCount((n) => n + 1);
+      visible = nowVisible;
+    });
+    observer.observe(containerRef.current);
     return () => {
+      observer.disconnect();
       map.remove();
       mapRef.current = null;
       groupRef.current = null;
     };
   }, []);
-
-  useEffect(
-    function resetFocusOnNewItinerary() {
-      setFocusDay(null);
-    },
-    [itinerary?.createdAt],
-  );
 
   useEffect(
     function drawLayers() {
@@ -127,7 +134,7 @@ export function MapView({ places, lodging, itinerary }: MapViewProps) {
       if (points.length === 1) map.setView(points[0], SINGLE_PLACE_ZOOM);
       else if (points.length > 1) map.fitBounds(L.latLngBounds(points), { padding: [32, 32], maxZoom: MAX_FIT_ZOOM });
     },
-    [layers, focusDay],
+    [layers, focusDay, shownCount],
   );
 
   return (
@@ -135,30 +142,9 @@ export function MapView({ places, lodging, itinerary }: MapViewProps) {
       <div className={styles.head}>
         <h3>지도</h3>
         {days.length > 0 && (
-          <div className={styles.legend} role="radiogroup" aria-label="지도에서 볼 일자">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={focusDay === null}
-              className={clsx(styles.chip, { [styles.chipActive]: focusDay === null })}
-              onClick={() => setFocusDay(null)}
-            >
-              전체
-            </button>
-            {days.map((day) => (
-              <button
-                key={day}
-                type="button"
-                role="radio"
-                aria-checked={focusDay === day}
-                className={clsx(styles.chip, { [styles.chipActive]: focusDay === day })}
-                style={{ '--chip-color': dayColor(day) } as CSSProperties}
-                onClick={() => setFocusDay(focusDay === day ? null : day)}
-              >
-                <span className={styles.dot} />
-                Day {day}
-              </button>
-            ))}
+          // 넓은 화면은 일정 위의 일자 버튼이 지도까지 거른다
+          <div className={days.length > 1 ? styles.mobileOnly : undefined}>
+            <DayTabs days={days} value={focusDay} label="지도에서 볼 일자" onChange={onFocusDay} />
           </div>
         )}
       </div>

@@ -1,8 +1,11 @@
 import { useEffect } from 'react';
 import { Navigation } from 'lucide-react';
+import clsx from 'clsx';
 import { HomePage } from './components/HomePage';
+import { MyTripsPage } from './components/MyTripsPage';
+import { TripInfoPage } from './components/TripInfoPage';
 import { TripPage } from './components/TripPage';
-import { HOME_HASH, useRoute } from './lib/route';
+import { HOME_HASH, TRIPS_HASH, useRoute } from './lib/route';
 import { useDraftStore } from './store/useDraftStore';
 import styles from './App.module.scss';
 
@@ -18,18 +21,36 @@ export default function App() {
     [tripId, cancelExcept],
   );
 
+  const isPlan = route.name === 'trip' && route.view === 'plan';
+
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <h1>
-          <a href={HOME_HASH}>
-            <Navigation /> Travel Scrap & AI Planner
-          </a>
-        </h1>
-        <p>가는 곳과 날짜를 넣으면 저장한 장소를 동선별로 묶어 드려요.</p>
+    <>
+      <header className={styles.bar}>
+        <a className={styles.logo} href={HOME_HASH}>
+          <Navigation size={18} /> Travel Scrap & AI Planner
+        </a>
+        <a
+          className={clsx(styles.link, { [styles.current]: route.name === 'trips' })}
+          href={TRIPS_HASH}
+          aria-current={route.name === 'trips' ? 'page' : undefined}
+        >
+          내 여행
+        </a>
       </header>
 
-      <main>{route.name === 'trip' ? <TripPage key={route.id} id={route.id} /> : <HomePage />}</main>
-    </div>
+      <main className={clsx(styles.page, { [styles.wide]: isPlan })}>
+        {route.name === 'trip' ? (
+          route.view === 'info' ? (
+            <TripInfoPage key={route.id} id={route.id} />
+          ) : (
+            <TripPage key={route.id} id={route.id} />
+          )
+        ) : route.name === 'trips' ? (
+          <MyTripsPage />
+        ) : (
+          <HomePage />
+        )}
+      </main>
+    </>
   );
 }
