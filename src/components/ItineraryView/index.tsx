@@ -26,7 +26,7 @@ import {
   toDayCoordinates,
   type TravelTimesResultType,
 } from '../../lib/travelTimesApi';
-import { usePlaceStore } from '../../store/usePlaceStore';
+import { useCanEdit, usePlaceStore } from '../../store/usePlaceStore';
 import type { DayTravelType, Itinerary, Place } from '../../types';
 import { PlaceActions } from '../PlaceActions';
 import { TransitInput } from '../TransitInput';
@@ -91,6 +91,7 @@ let routingNotConfigured = false;
 export function ItineraryView({ folderId, itinerary, places, focusDay }: ItineraryViewProps) {
   const setTravelTimes = usePlaceStore((s) => s.setTravelTimes);
   const movePlaceInPlan = usePlaceStore((s) => s.movePlaceInPlan);
+  const canEdit = useCanEdit(folderId);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   // 키보드로 끌 때 장소가 있는 일자 카드까지 대상이면, 방향키가 장소보다 카드를 먼저 잡는다
   const [byKeyboard, setByKeyboard] = useState(false);
@@ -303,7 +304,7 @@ export function ItineraryView({ folderId, itinerary, places, focusDay }: Itinera
 
               {route.length > CROWDED_PLACES && <p className={styles.crowded}>하루에 돌기엔 빡빡해요.</p>}
 
-              {emptyLegs.length > 0 && (
+              {canEdit && emptyLegs.length > 0 && (
                 <button
                   type="button"
                   className={styles.fetchTransit}
@@ -341,7 +342,7 @@ export function ItineraryView({ folderId, itinerary, places, focusDay }: Itinera
                         <span className={styles.stopCategory}>{stop.label}</span>
                         {!isAnchor && place.slot && <span className={styles.slot}>{SLOT_LABELS[place.slot]}</span>}
                         {!isAnchor && place.note && <span className={styles.stopNote}>{place.note}</span>}
-                        {!isAnchor && (
+                        {canEdit && !isAnchor && (
                           <span className={styles.stopActions}>
                             <PlaceActions folderId={folderId} place={place} />
                             <MoveMenu
@@ -363,13 +364,16 @@ export function ItineraryView({ folderId, itinerary, places, focusDay }: Itinera
                               ? `${MODE_LABEL[nextMode]} ${formatDuration(leg.durationSec)} · ${formatKm(leg.distanceM / 1000)}`
                               : `직선 ${formatKm(straightKm[i] ?? 0)}`}
                           </span>
-                          {mode === 'transit' && (
+                          {canEdit && mode === 'transit' && (
                             <TransitInput
                               key={transitKey(place.id, next.id)}
                               minutes={transitMinutes?.[transitKey(place.id, next.id)]}
                               label={`${place.name}에서 ${next.name}까지 대중교통 시간`}
                               onChange={(minutes) => setTransitMinutes(folderId, transitKey(place.id, next.id), minutes)}
                             />
+                          )}
+                          {!canEdit && mode === 'transit' && transitMinutes?.[transitKey(place.id, next.id)] !== undefined && (
+                            <span>대중교통 {formatDuration(transitMinutes[transitKey(place.id, next.id)] * 60)}</span>
                           )}
                           {legUrl && (
                             <a
@@ -395,7 +399,13 @@ export function ItineraryView({ folderId, itinerary, places, focusDay }: Itinera
                     </li>
                   ) : (
                     <Fragment key={stop.key}>
-                      <SortableStop id={place.id} name={place.name} day={day.day} index={stop.order - 1}>
+                      <SortableStop
+                        id={place.id}
+                        name={place.name}
+                        day={day.day}
+                        index={stop.order - 1}
+                        disabled={!canEdit}
+                      >
                         {body}
                       </SortableStop>
                     </Fragment>

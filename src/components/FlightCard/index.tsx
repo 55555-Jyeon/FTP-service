@@ -1,6 +1,6 @@
 import { PlaneLanding, PlaneTakeoff } from 'lucide-react';
 import { findAirport } from '../../lib/airports';
-import { usePlaceStore } from '../../store/usePlaceStore';
+import { useCanEdit, usePlaceStore } from '../../store/usePlaceStore';
 import type { TripInfo } from '../../types';
 import styles from './style.module.scss';
 
@@ -12,6 +12,7 @@ interface FlightCardProps {
 /** 항공편 시각(선택). 넣으면 첫날·마지막 날 장소 수를 줄여 짠다 */
 export function FlightCard({ folderId, trip }: FlightCardProps) {
   const setTrip = usePlaceStore((s) => s.setTrip);
+  const canEdit = useCanEdit(folderId);
   const origin = findAirport(trip.originCode)?.city ?? trip.originCode;
   const destination = findAirport(trip.destinationCode)?.city ?? trip.destinationCode;
 
@@ -50,6 +51,7 @@ export function FlightCard({ folderId, trip }: FlightCardProps) {
               <span>{timeLabel}</span>
               <input
                 type="time"
+                disabled={!canEdit}
                 value={trip[timeKey] ?? ''}
                 onChange={(e) => setTrip(folderId, { ...trip, [timeKey]: e.target.value })}
               />
@@ -59,6 +61,7 @@ export function FlightCard({ folderId, trip }: FlightCardProps) {
               <input
                 placeholder="예: KE703"
                 maxLength={10}
+                disabled={!canEdit}
                 value={trip[flightKey] ?? ''}
                 onChange={(e) => setTrip(folderId, { ...trip, [flightKey]: e.target.value })}
               />

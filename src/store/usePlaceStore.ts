@@ -11,6 +11,10 @@ export type { Folder, Place } from '../types';
 
 interface PlaceStore {
   folders: Folder[];
+  /** 함께 짜는 여행. 계정에서 받아 오므로 브라우저에 저장하지 않는다 */
+  sharedIds: string[];
+  /** 지금은 볼 수만 있는 여행. 수정 동작을 무시한다 */
+  readOnlyIds: string[];
   createTrip: (name: string, country: string, trip: TripInfo, concept?: string) => string;
   /** 여행 구간·날짜·항공편 저장. 구간·날짜가 바뀌면 일정을 지우고, 항공 시각이 바뀌면 다시 계산 */
   setTrip: (id: string, trip: TripInfo, labels?: { name?: string; country?: string }) => void;
@@ -80,6 +84,13 @@ const createId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(id
 const updateFolder = (folders: Folder[], id: string, update: (folder: Folder) => Folder) =>
   folders.map((folder) => (folder.id === id ? update(folder) : folder));
 
+/** 볼 수만 있는 여행은 그대로 둔다. 받아 온 이동 시간 저장(setTravelTimes)은 수정이 아니라 쓰지 않는다 */
+const editFolder = (
+  state: { folders: Folder[]; readOnlyIds: string[] },
+  id: string,
+  update: (folder: Folder) => Folder,
+) => (state.readOnlyIds.includes(id) ? state.folders : updateFolder(state.folders, id, update));
+
 /** 버전 1은 공항 구간도 도보로 받았다. 그런 일정의 도보 시간·경로를 지워 다시 받게 한다 */
 export function dropAirportWalking(folders: Folder[]): Folder[] {
   return folders.map((folder) => {
@@ -92,10 +103,13 @@ export function dropAirportWalking(folders: Folder[]): Folder[] {
   });
 }
 
+/** 이 여행을 지금 고칠 수 있는지 */
 export const usePlaceStore = create<PlaceStore>()(
   persist(
     (set) => ({
       folders: [],
+      sharedIds: [],
+      readOnlyIds: [],
 
       createTrip: (name, country, trip, concept) => {
         const id = createId('folder');
@@ -106,19 +120,22 @@ export const usePlaceStore = create<PlaceStore>()(
 
       setTrip: (id, trip, labels) =>
         set((state) => ({
-          folders: updateFolder(state.folders, id, (folder) => applyTrip({ ...folder, ...labels }, trip)),
+          folders: editFolder(state, id, (folder) => applyTrip({ ...folder, ...labels }, trip)),
         })),
 
       renameFolder: (id, name, country) =>
         set((state) => ({
-          folders: updateFolder(state.folders, id, (folder) => ({ ...folder, name, country })),
+          folders: editFolder(state, id, (folder) => ({ ...folder, name, country })),
         })),
 
-      removeFolder: (id) => set((state) => ({ folders: state.folders.filter((folder) => folder.id !== id) })),
+      removeFolder: (id) =>
+        set((state) =>
+          state.readOnlyIds.includes(id) ? {} : { folders: state.folders.filter((folder) => folder.id !== id) },
+        ),
 
       addPlaceToFolder: (folderId, place) =>
         set((state) => ({
-          folders: updateFolder(state.folders, folderId, (folder) =>
+          folders: editFolder(state, folderId, (folder) =>
             folder.places.some((saved) => saved.id === place.id) || folder.lodging?.id === place.id
               ? folder
               : reroute({
@@ -137,7 +154,7 @@ export const usePlaceStore = create<PlaceStore>()(
           const { pinned: _pinned, ...place } = removed;
           return {
             lastRemoved: { folderId, category: removed.category },
-            folders: updateFolder(state.folders, folderId, (folder) =>
+            folders: editFolder(state, folderId, (folder) =>
               reroute({
                 ...folder,
                 places: without(folder.places, placeId),
@@ -149,7 +166,7 @@ export const usePlaceStore = create<PlaceStore>()(
 
       togglePinned: (folderId, placeId) =>
         set((state) => ({
-          folders: updateFolder(state.folders, folderId, (folder) => ({
+          folders: editFolder(state, folderId, (folder) => ({
             ...folder,
             places: folder.places.map((p) => (p.id === placeId ? { ...p, pinned: p.pinned === false } : p)),
           })),
@@ -157,7 +174,7 @@ export const usePlaceStore = create<PlaceStore>()(
 
       restorePlace: (folderId, placeId) =>
         set((state) => ({
-          folders: updateFolder(state.folders, folderId, (folder) => {
+          folders: editFolder(state, folderId, (folder) => {
             const place = folder.excluded?.find((p) => p.id === placeId);
             if (!place) return folder;
             return reroute({
@@ -171,7 +188,7 @@ export const usePlaceStore = create<PlaceStore>()(
       fillFromSpare: (folderId, category) =>
         set((state) => ({
           lastRemoved: null,
-          folders: updateFolder(state.folders, folderId, (folder) => {
+          folders: editFolder(state, folderId, (folder) => {
             const spare = folder.spares?.find((p) => p.category === category) ?? folder.spares?.[0];
             if (!spare) return folder;
             return reroute({
@@ -185,7 +202,7 @@ export const usePlaceStore = create<PlaceStore>()(
       applyDraft: (folderId, draft) =>
         set((state) => ({
           lastRemoved: null,
-          folders: updateFolder(state.folders, folderId, (folder) => {
+          folders: editFolder(state, folderId, (folder) => {
             const kept = folder.places.filter((p) => p.pinned !== false);
             // 이미 담았거나 뺀 곳, 숙소, 추천 안에서 겹치는 곳은 건너뛴다
             const taken = [...kept, ...(folder.excluded ?? []), ...(folder.lodging ? [folder.lodging] : [])];
@@ -209,17 +226,17 @@ export const usePlaceStore = create<PlaceStore>()(
 
       movePlaceInPlan: (folderId, placeId, toDay, toIndex) =>
         set((state) => ({
-          folders: updateFolder(state.folders, folderId, (folder) => movePlace(folder, placeId, toDay, toIndex)),
+          folders: editFolder(state, folderId, (folder) => movePlace(folder, placeId, toDay, toIndex)),
         })),
 
       setConcept: (folderId, concept) =>
         set((state) => ({
-          folders: updateFolder(state.folders, folderId, (folder) => ({ ...folder, concept })),
+          folders: editFolder(state, folderId, (folder) => ({ ...folder, concept })),
         })),
 
       setTransitMinutes: (folderId, key, minutes, route) =>
         set((state) => ({
-          folders: updateFolder(state.folders, folderId, (folder) => {
+          folders: editFolder(state, folderId, (folder) => {
             const { [key]: _old, ...rest } = folder.transitMinutes ?? {};
             const { [key]: _oldRoute, ...lines } = folder.transitLines ?? {};
             return {
@@ -234,7 +251,7 @@ export const usePlaceStore = create<PlaceStore>()(
 
       setLodging: (folderId, lodging) =>
         set((state) => ({
-          folders: updateFolder(state.folders, folderId, (folder) =>
+          folders: editFolder(state, folderId, (folder) =>
             reroute({
               ...folder,
               lodging,
@@ -246,7 +263,7 @@ export const usePlaceStore = create<PlaceStore>()(
 
       setItinerary: (folderId, itinerary) =>
         set((state) => ({
-          folders: updateFolder(state.folders, folderId, (folder) => ({ ...folder, itinerary })),
+          folders: editFolder(state, folderId, (folder) => ({ ...folder, itinerary })),
         })),
 
       setTravelTimes: (folderId, createdAt, mode, days, paths) =>
@@ -276,9 +293,12 @@ export const usePlaceStore = create<PlaceStore>()(
         return { ...state, folders: dropAirportWalking(state.folders ?? []) };
       },
       partialize: (state) => ({
-        folders: state.folders,
+        folders: state.folders.filter((f) => !state.sharedIds.includes(f.id)),
         travelMode: state.travelMode,
       }),
     },
   ),
 );
+
+/** 이 여행을 지금 고칠 수 있는지 */
+export const useCanEdit = (folderId: string) => usePlaceStore((s) => !s.readOnlyIds.includes(folderId));

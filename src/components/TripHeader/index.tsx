@@ -3,7 +3,7 @@ import { ArrowLeft, CalendarDays, Check, Pencil, Trash2, X } from 'lucide-react'
 import { findAirport } from '../../lib/airports';
 import { TRIPS_HASH } from '../../lib/route';
 import { tripDayCount } from '../../lib/trip';
-import { usePlaceStore } from '../../store/usePlaceStore';
+import { useCanEdit, usePlaceStore } from '../../store/usePlaceStore';
 import type { Folder, TripInfo } from '../../types';
 import { TripForm, type TripRangeType } from '../TripForm';
 import styles from './style.module.scss';
@@ -27,6 +27,9 @@ export function TripHeader({ folder }: TripHeaderProps) {
   const removeFolder = usePlaceStore((s) => s.removeFolder);
   const setTrip = usePlaceStore((s) => s.setTrip);
   const { trip } = folder;
+  const canEdit = useCanEdit(folder.id);
+  // 함께 짜는 여행은 [공유]에서 나가거나 공유를 그만한다
+  const shared = usePlaceStore((s) => s.sharedIds.includes(folder.id));
 
   const [editing, setEditing] = useState<EditingType>('none');
   const [name, setName] = useState(folder.name);
@@ -70,7 +73,7 @@ export function TripHeader({ folder }: TripHeaderProps) {
       </a>
 
       <div className={styles.header}>
-        {editing === 'name' ? (
+        {canEdit && editing === 'name' ? (
           <form className={styles.rename} onSubmit={handleRename}>
             {/* 이름 변경을 누른 직후라 바로 입력할 수 있게 포커스를 옮긴다 */}
             {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
@@ -88,6 +91,7 @@ export function TripHeader({ folder }: TripHeaderProps) {
             <p className={styles.sub}>{trip ? describeTrip(trip) : folder.country}</p>
           </div>
         )}
+        {canEdit && (
         <div className={styles.actions}>
           <button
             type="button"
@@ -101,18 +105,21 @@ export function TripHeader({ folder }: TripHeaderProps) {
           <button type="button" className={styles.iconButton} aria-label="여행 이름 변경" title="이름 변경" onClick={startRename}>
             <Pencil size={18} />
           </button>
-          <button type="button" className={styles.dangerButton} aria-label="여행 삭제" title="삭제" onClick={handleRemove}>
-            <Trash2 size={18} />
-          </button>
+          {!shared && (
+            <button type="button" className={styles.dangerButton} aria-label="여행 삭제" title="삭제" onClick={handleRemove}>
+              <Trash2 size={18} />
+            </button>
+          )}
         </div>
+        )}
       </div>
 
-      {editing === 'range' && (
+      {canEdit && editing === 'range' && (
         <div className={styles.range}>
           <TripForm initial={trip} submitLabel="저장" onSubmit={handleRange} onCancel={() => setEditing('none')} />
         </div>
       )}
-      {editing !== 'range' && !trip && (
+      {canEdit && editing !== 'range' && !trip && (
         <button type="button" className={styles.addRange} onClick={() => setEditing('range')}>
           <CalendarDays size={16} /> 출발지·도착지·날짜 넣기
         </button>

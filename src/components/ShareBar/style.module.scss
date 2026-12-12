@@ -1,0 +1,184 @@
+@use '../../styles/tokens' as *;
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid $border;
+  border-radius: $radius-sm;
+  padding: 0.4rem 0.5rem 0.4rem 0.8rem;
+  margin-bottom: 0.75rem;
+}
+
+.editing {
+  border-color: $primary;
+  background: rgba($primary, 0.14);
+}
+
+.busy {
+  border-color: #f59e0b;
+  background: rgba(#f59e0b, 0.14);
+}
+
+// 모바일에서 수정 중에는 스크롤해도 [완료]가 손에 닿게
+.editing {
+  @include mobile {
+    position: sticky;
+    top: 0.5rem;
+    z-index: 1000;
+    background: $card-bg;
+  }
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+.button,
+.primary,
+.danger {
+  @include reset-button;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  padding: 0 0.8rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border-radius: $radius-sm;
+  white-space: nowrap;
+
+  @include mobile {
+    min-height: 44px;
+  }
+}
+
+.button {
+  border: 1px solid $border;
+}
+
+.primary {
+  background: #2563eb;
+  color: #fff;
+}
+
+.danger {
+  color: $danger;
+  border: 1px solid rgba($danger, 0.6);
+  align-self: flex-start;
+}
+
+.message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+  background: rgba($danger, 0.18);
+  border-radius: $radius-sm;
+  padding: 0.5rem 0.8rem;
+  margin-bottom: 0.75rem;
+
+  button {
+    @include reset-button;
+    display: inline-flex;
+    padding: 0.4rem;
+  }
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 1300;
+}
+
+.dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(440px, calc(100% - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  background: $card-bg;
+  border: 1px solid $border;
+  border-radius: $radius;
+  padding: 1.25rem;
+  z-index: 1301;
+
+  // 모바일은 엄지가 닿는 아래에서 올라온다
+  @include mobile {
+    top: auto;
+    left: 0;
+    bottom: 0;
+    transform: none;
+    width: 100%;
+    border-radius: $radius $radius 0 0;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  font-size: 1.05rem;
+}
+
+.close {
+  @include reset-button;
+  display: inline-flex;
+  color: $text-sub;
+  padding: 0.5rem;
+}
+
+.description {
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: $text-sub;
+}
+
+.linkRow {
+  display: flex;
+  gap: 0.5rem;
+
+  input {
+    flex: 1;
+    font-size: 0.8rem;
+  }
+}
+
+.members {
+  list-style: none;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid $border;
+  }
+
+  span {
+    color: $text-sub;
+    font-size: 0.8rem;
+  }
+}

@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
-import { TRIPS_HASH, tripHash } from '../../lib/route';
+import { tripHash } from '../../lib/route';
+import { useLeaveMissingTrip } from '../../lib/useLeaveMissingTrip';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import { FlightCard } from '../FlightCard';
 import { LodgingCard } from '../LodgingCard';
+import { ShareBar } from '../ShareBar';
 import { TripHeader } from '../TripHeader';
 import styles from './style.module.scss';
 
@@ -10,17 +11,13 @@ import styles from './style.module.scss';
 export function TripInfoPage({ id }: { id: string }) {
   const folder = usePlaceStore((s) => s.folders.find((f) => f.id === id));
 
-  useEffect(
-    function leaveMissingTrip() {
-      if (!folder) window.location.replace(TRIPS_HASH);
-    },
-    [folder],
-  );
+  useLeaveMissingTrip(id, Boolean(folder));
 
   if (!folder) return null;
 
   return (
     <section className={styles.content}>
+      <ShareBar folder={folder} />
       <TripHeader folder={folder} />
       {folder.trip && <FlightCard folderId={folder.id} trip={folder.trip} />}
       <LodgingCard folder={folder} />

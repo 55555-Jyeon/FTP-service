@@ -11,5 +11,87 @@ service cloud.firestore {
         && request.resource.data.data is string
         && request.resource.data.data.size() < 500000;
     }
+
+    // 함께 짜는 여행. 문서 id는 추측할 수 없는 값이고, 그 id(초대 링크)를 아는 사람이 참여한다
+    match /shared/{tripId} {
+      function signedIn() {
+        return request.auth != null;
+      }
+      function me() {
+        return request.auth.uid;
+      }
+      function isMember() {
+        return signedIn() && me() in resource.data.members;
+      }
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+      function validData() {
+        return request.resource.data.data is string && request.resource.data.data.size() < 500000;
+      }
+      function validName(name) {
+        return name is string && name.size() <= 100;
+      }
+      // 비어 있거나, 내 것이거나, 2분 넘게 갱신이 없는 잠금 (src/lib/share.ts LOCK_TTL_MS)
+      function lockIsFree() {
+        return resource.data.lock == null
+          || resource.data.lock.uid == me()
+          || request.time > resource.data.lock.at + duration.value(2, 'm');
+      }
+      function lockIsMineNow() {
+        return request.resource.data.lock.keys().hasOnly(['uid', 'session', 'name', 'at'])
+          && request.resource.data.lock.uid == me()
+          && request.resource.data.lock.session is string
+          && validName(request.resource.data.lock.name)
+          && request.resource.data.lock.at == request.time;
+      }
+
+      allow read: if isMember();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['data', 'ownerUid', 'members', 'names', 'lock', 'updatedAt'])
+        && request.resource.data.ownerUid == me()
+        && request.resource.data.members == [me()]
+        && request.resource.data.names.keys().hasOnly([me()])
+        && validName(request.resource.data.names[me()])
+        && request.resource.data.lock == null
+        && validData();
+
+      // 참여: 나만 더한다
+      allow update: if signedIn()
+        && !(me() in resource.data.members)
+        && changed().hasOnly(['members', 'names'])
+        && resource.data.members.size() < 10
+        && request.resource.data.members == resource.data.members.concat([me()])
+        && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([me()])
+        && validName(request.resource.data.names[me()]);
+
+      // 나가기: 만든 사람이 아닌 내가 나만 뺀다
+      allow update: if isMember()
+        && me() != resource.data.ownerUid
+        && changed().hasOnly(['members', 'names'])
+        && request.resource.data.members == resource.data.members.removeAll([me()])
+        && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([me()]);
+
+      // 수정 권한 얻기·갱신: 저장은 권한을 가진 상태에서만 함께 할 수 있다
+      allow update: if isMember()
+        && lockIsFree()
+        && changed().hasOnly(['lock', 'data', 'updatedAt'])
+        && request.resource.data.lock != null
+        && lockIsMineNow()
+        && (!changed().hasAny(['data'])
+          || (resource.data.lock != null && resource.data.lock.uid == me()
+            && resource.data.lock.session == request.resource.data.lock.session && validData()));
+
+      // 수정 끝: 권한을 가진 사람이 놓는다
+      allow update: if isMember()
+        && resource.data.lock != null
+        && resource.data.lock.uid == me()
+        && request.resource.data.lock == null
+        && changed().hasOnly(['lock', 'data', 'updatedAt'])
+        && validData();
+
+      allow delete: if isMember() && resource.data.ownerUid == me();
+    }
   }
 }

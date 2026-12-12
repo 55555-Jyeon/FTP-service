@@ -30,13 +30,15 @@ interface SortableStopProps {
   name: string;
   day: number;
   index: number;
+  /** 볼 수만 있으면 손잡이를 없앤다 */
+  disabled: boolean;
   children: ReactNode;
 }
 
 /** 끌어서 옮길 수 있는 방문지. 손잡이를 잡아야 끌려서 스크롤과 헷갈리지 않는다 */
-export function SortableStop({ id, name, day, index, children }: SortableStopProps) {
+export function SortableStop({ id, name, day, index, disabled, children }: SortableStopProps) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging, isOver } =
-    useSortable({ id, data: { day, index } });
+    useSortable({ id, data: { day, index }, disabled });
   return (
     <li
       ref={setNodeRef}
@@ -44,16 +46,18 @@ export function SortableStop({ id, name, day, index, children }: SortableStopPro
       style={{ transform: CSS.Translate.toString(transform), transition }}
     >
       {children}
-      <button
-        type="button"
-        ref={setActivatorNodeRef}
-        className={styles.handle}
-        {...attributes}
-        {...listeners}
-        aria-label={`${name} 끌어서 옮기기`}
-      >
-        <GripVertical size={16} />
-      </button>
+      {!disabled && (
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          className={styles.handle}
+          {...attributes}
+          {...listeners}
+          aria-label={`${name} 끌어서 옮기기`}
+        >
+          <GripVertical size={16} />
+        </button>
+      )}
     </li>
   );
 }

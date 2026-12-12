@@ -3,6 +3,7 @@ import { cloudConfigured, loadCloud, type CloudType, type UserType } from '../li
 import { reconcile, serialize, type SnapshotType } from '../lib/sync';
 import type { Folder } from '../types';
 import { usePlaceStore } from './usePlaceStore';
+import { useShareStore } from './useShareStore';
 
 /** 이 브라우저가 어느 계정과 맞춰져 있는지 */
 const SYNC_KEY = 'ftp-service:sync';
@@ -52,7 +53,18 @@ const read = <T>(key: string): T | null => {
   }
 };
 const saveMeta = (uid: string) => localStorage.setItem(SYNC_KEY, JSON.stringify({ uid, base } satisfies SyncMeta));
-const setFolders = (folders: Folder[]) => usePlaceStore.setState({ folders, lastRemoved: null });
+/** 계정에 내 것으로 저장하는 여행. 함께 짜는 여행은 useShareStore가 맡는다 */
+const ownFolders = () => {
+  const { folders, sharedIds } = usePlaceStore.getState();
+  return folders.filter((f) => !sharedIds.includes(f.id));
+};
+const setFolders = (folders: Folder[]) => {
+  const { folders: all, sharedIds } = usePlaceStore.getState();
+  usePlaceStore.setState({
+    folders: [...folders, ...all.filter((f) => sharedIds.includes(f.id))],
+    lastRemoved: null,
+  });
+};
 
 export const useAccountStore = create<AccountStore>()((set, get) => {
   /** 한 여행을 계정에 쓰거나(json) 지운다(null) */
@@ -82,7 +94,7 @@ export const useAccountStore = create<AccountStore>()((set, get) => {
   const push = (uid: string) => {
     clearTimeout(timer);
     if (!ready) return;
-    const { folders } = usePlaceStore.getState();
+    const folders = ownFolders();
     const present = new Set(folders.map((f) => f.id));
     for (const folder of folders) {
       const json = serialize(folder);
@@ -110,7 +122,7 @@ export const useAccountStore = create<AccountStore>()((set, get) => {
     const stopWatch = cloud.watchTrips(
       uid,
       (remote) => {
-        const merged = reconcile(usePlaceStore.getState().folders, remote, base);
+        const merged = reconcile(ownFolders(), remote, base);
         base = merged.base;
         ready = true;
         saveMeta(uid);
@@ -135,7 +147,7 @@ export const useAccountStore = create<AccountStore>()((set, get) => {
     stop();
     const meta = read<SyncMeta>(SYNC_KEY);
     if (!meta) return;
-    const unsaved = usePlaceStore.getState().folders.filter((f) => serialize(f) !== meta.base[f.id]);
+    const unsaved = ownFolders().filter((f) => serialize(f) !== meta.base[f.id]);
     const guests = read<Folder[]>(GUEST_KEY) ?? [];
     const taken = new Set(unsaved.map((f) => f.id));
     setFolders([...unsaved, ...guests.filter((f) => !taken.has(f.id))]);
@@ -146,6 +158,7 @@ export const useAccountStore = create<AccountStore>()((set, get) => {
 
   const handleUser = (user: UserType | null) => {
     if (!user) {
+      useShareStore.getState().disconnect();
       leaveAccount();
       set({ status: 'signed-out', user: null, pendingCount: 0 });
       return;
@@ -153,7 +166,8 @@ export const useAccountStore = create<AccountStore>()((set, get) => {
     if (get().user?.uid === user.uid) return;
     const meta = read<SyncMeta>(SYNC_KEY);
     if (meta && meta.uid !== user.uid) leaveAccount();
-    const { length } = usePlaceStore.getState().folders;
+    if (cloud?.share) useShareStore.getState().connect(cloud.share, user);
+    const { length } = ownFolders();
     const ask = meta?.uid !== user.uid && length > 0;
     set({ status: 'signed-in', user, pendingCount: ask ? length : 0, message: null });
     if (!ask) start(user.uid);
@@ -196,6 +210,7 @@ export const useAccountStore = create<AccountStore>()((set, get) => {
       const { user, pendingCount } = get();
       if (!user || !cloud) return;
       set({ message: null });
+      await useShareStore.getState().release();
       if (pendingCount === 0) {
         try {
           push(user.uid);
@@ -217,7 +232,7 @@ export const useAccountStore = create<AccountStore>()((set, get) => {
       const { user } = get();
       if (!user) return;
       if (!move) {
-        localStorage.setItem(GUEST_KEY, JSON.stringify(usePlaceStore.getState().folders));
+        localStorage.setItem(GUEST_KEY, JSON.stringify(ownFolders()));
         setFolders([]);
       }
       set({ pendingCount: 0 });
@@ -236,6 +251,7 @@ export const useAccountStore = create<AccountStore>()((set, get) => {
       }
       try {
         stop();
+        await useShareStore.getState().removeAll();
         await cloud.deleteAllTrips(user.uid);
       } catch {
         // 일부만 지워졌을 수 있다. 기준을 비워 브라우저의 여행을 다시 올린다

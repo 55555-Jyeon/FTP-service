@@ -4,7 +4,7 @@ import { buildDayPlans } from '../../lib/dayPlans';
 import { buildItinerary, clampDayCount, MAX_DAYS, mergeAiPlan } from '../../lib/itinerary';
 import { buildRecommendRequest, requestAiPlan } from '../../lib/recommendApi';
 import { tripDayCount } from '../../lib/trip';
-import { usePlaceStore } from '../../store/usePlaceStore';
+import { useCanEdit, usePlaceStore } from '../../store/usePlaceStore';
 import type { Folder } from '../../types';
 import { ItineraryView } from '../ItineraryView';
 import { SparePrompt } from '../SparePrompt';
@@ -32,6 +32,7 @@ const suggestDays = (placeCount: number) => clampDayCount(Math.ceil(placeCount /
 export function Planner({ folder, focusDay }: PlannerProps) {
   const setItinerary = usePlaceStore((s) => s.setItinerary);
   const placeCount = folder.places.length;
+  const canEdit = useCanEdit(folder.id);
 
   const [dayCount, setDayCount] = useState(() => folder.itinerary?.dayCount ?? suggestDays(placeCount));
   const [aiStatus, setAiStatus] = useState<AiStatusType>('idle');
@@ -110,7 +111,7 @@ export function Planner({ folder, focusDay }: PlannerProps) {
             <select
               aria-label="여행 일수"
               value={selectedDays}
-              disabled={placeCount === 0}
+              disabled={!canEdit || placeCount === 0}
               onChange={(e) => setDayCount(Number(e.target.value))}
             >
               {Array.from({ length: maxSelectableDays }, (_, i) => i + 1).map((n) => (
@@ -123,7 +124,7 @@ export function Planner({ folder, focusDay }: PlannerProps) {
           <button
             type="button"
             className={styles.recommend}
-            disabled={placeCount === 0 || aiStatus === 'loading'}
+            disabled={!canEdit || placeCount === 0 || aiStatus === 'loading'}
             onClick={handleRecommend}
           >
             <Sparkles size={18} /> {folder.concept ? 'AI로 순서 다듬기' : folder.itinerary ? '다시 추천 받기' : 'AI 일정 추천 받기'}
@@ -141,7 +142,7 @@ export function Planner({ folder, focusDay }: PlannerProps) {
         </p>
       )}
 
-      <SparePrompt folder={folder} />
+      {canEdit && <SparePrompt folder={folder} />}
       {folder.itinerary && <ItineraryView folderId={folder.id} itinerary={folder.itinerary} places={folder.places} focusDay={focusDay} />}
     </div>
   );

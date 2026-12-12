@@ -3,11 +3,13 @@ import { Navigation } from 'lucide-react';
 import clsx from 'clsx';
 import { AccountMenu, AccountMessage } from './components/Account';
 import { HomePage } from './components/HomePage';
+import { JoinPage } from './components/JoinPage';
 import { MyTripsPage } from './components/MyTripsPage';
 import { TripInfoPage } from './components/TripInfoPage';
 import { TripPage } from './components/TripPage';
 import { HOME_HASH, TRIPS_HASH, useRoute } from './lib/route';
 import { useDraftStore } from './store/useDraftStore';
+import { useShareStore } from './store/useShareStore';
 import styles from './App.module.scss';
 
 export default function App() {
@@ -21,6 +23,25 @@ export default function App() {
     },
     [tripId, cancelExcept],
   );
+
+  useEffect(
+    function finishEditingOtherTrips() {
+      useShareStore.getState().releaseExcept(tripId);
+    },
+    [tripId],
+  );
+
+  useEffect(function watchActivityAndClose() {
+    const { touch, release } = useShareStore.getState();
+    const leave = () => void release();
+    const activity = ['pointerdown', 'keydown', 'wheel', 'touchmove'];
+    activity.forEach((type) => window.addEventListener(type, touch, { passive: true }));
+    window.addEventListener('pagehide', leave);
+    return () => {
+      activity.forEach((type) => window.removeEventListener(type, touch));
+      window.removeEventListener('pagehide', leave);
+    };
+  }, []);
 
   const isPlan = route.name === 'trip' && route.view === 'plan';
 
@@ -53,6 +74,8 @@ export default function App() {
           ) : (
             <TripPage key={route.id} id={route.id} />
           )
+        ) : route.name === 'join' ? (
+          <JoinPage key={route.id} id={route.id} />
         ) : route.name === 'trips' ? (
           <MyTripsPage />
         ) : (

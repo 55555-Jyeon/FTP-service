@@ -1,5 +1,5 @@
 import { BedDouble, X } from 'lucide-react';
-import { usePlaceStore } from '../../store/usePlaceStore';
+import { useCanEdit, usePlaceStore } from '../../store/usePlaceStore';
 import type { Folder } from '../../types';
 import { PlaceSearch } from '../PlaceSearch';
 import styles from './style.module.scss';
@@ -12,6 +12,7 @@ interface LodgingCardProps {
 export function LodgingCard({ folder }: LodgingCardProps) {
   const setLodging = usePlaceStore((s) => s.setLodging);
   const lodging = folder.lodging;
+  const canEdit = useCanEdit(folder.id);
 
   return (
     <div className={styles.wrap}>
@@ -26,15 +27,19 @@ export function LodgingCard({ folder }: LodgingCardProps) {
             </span>
             {lodging.address && <span className={styles.address}>{lodging.address}</span>}
           </div>
-          <button
-            type="button"
-            className={styles.remove}
-            aria-label="숙소 지정 해제"
-            onClick={() => setLodging(folder.id, null)}
-          >
-            <X size={16} />
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              className={styles.remove}
+              aria-label="숙소 지정 해제"
+              onClick={() => setLodging(folder.id, null)}
+            >
+              <X size={16} />
+            </button>
+          )}
         </div>
+      ) : !canEdit ? (
+        <p className={styles.empty}>아직 정한 숙소가 없어요.</p>
       ) : (
         <>
           <p className={styles.empty}>숙소를 지정하면 매일 숙소를 오가는 일정으로 짜 드려요.</p>

@@ -45,6 +45,7 @@ src/lib/recommendApi.ts    /api/recommend 호출
 src/lib/travelTimesApi.ts  /api/travel-times 호출·응답 검증
 src/lib/transitApi.ts      /api/transit 호출, 조회 시각 계산
 src/store/usePlaceStore.ts 폴더·장소·일정 (localStorage 저장)
+src/store/useShareStore.ts 함께 짜기 (초대·수정 권한·실시간 반영)
 src/components/*           화면 컴포넌트
 ```
 
@@ -55,4 +56,9 @@ Firebase 설정이 없으면 로그인 버튼이 보이지 않고, 여행은 브
 1. Firebase 프로젝트에서 웹 앱을 등록하고 Authentication의 Google 로그인과 Firestore를 켠다.
 2. `.env.example`을 `.env.local`로 복사해 값을 채운다. Vercel 환경 변수에도 같은 이름으로 넣고 재배포한다.
 3. Authentication > Settings > Authorized domains에 배포 주소를 추가한다.
-4. Firestore > Rules에 [firestore.rules](firestore.rules) 내용을 붙여 넣고 게시한다.
+4. Firestore > Rules에 [firestore.rules](firestore.rules) 내용을 붙여 넣고 게시한다. 규칙이 바뀌면 다시 게시한다.
+
+### 함께 짜기
+
+로그인한 사람은 여행에서 [공유]를 눌러 초대 링크를 만든다. 링크를 받은 사람은 로그인해 참여하고,
+한 번에 한 명씩 [수정]을 눌러 고친다. 자세한 동작은 [설계 문서](docs/superpowers/specs/2026-12-12-share-design.md).

@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { CalendarDays, Map as MapIcon, Plus } from 'lucide-react';
-import { TRIPS_HASH } from '../../lib/route';
+import { useLeaveMissingTrip } from '../../lib/useLeaveMissingTrip';
 import { useDraftStore } from '../../store/useDraftStore';
-import { usePlaceStore } from '../../store/usePlaceStore';
+import { useCanEdit, usePlaceStore } from '../../store/usePlaceStore';
 import { DayTabs } from '../DayTabs';
 import { MapView } from '../MapView';
 import { PlacesDrawer } from '../PlacesDrawer';
 import { PlanHeader } from '../PlanHeader';
 import { Planner } from '../Planner';
+import { ShareBar } from '../ShareBar';
 import styles from './style.module.scss';
 
 /** 모바일에서 보는 쪽. 넓은 화면은 둘을 나란히 보여 준다 */
@@ -22,12 +23,8 @@ export function TripPage({ id }: { id: string }) {
   const [focusDay, setFocusDay] = useState<number | null>(null);
   const createdAt = folder?.itinerary?.createdAt;
 
-  useEffect(
-    function leaveMissingTrip() {
-      if (!folder) window.location.replace(TRIPS_HASH);
-    },
-    [folder],
-  );
+  const canEdit = useCanEdit(id);
+  useLeaveMissingTrip(id, Boolean(folder));
 
   useEffect(
     function showAllDaysOfNewItinerary() {
@@ -44,6 +41,7 @@ export function TripPage({ id }: { id: string }) {
   return (
     <>
       <PlanHeader folder={folder} onAddPlaces={() => setDrawerOpen(true)} />
+      <ShareBar folder={folder} />
       {job && !drawerOpen && (
         <p className={clsx(styles.job, { [styles.jobError]: job.status === 'error' })} role="status">
           {job.message}
@@ -54,7 +52,7 @@ export function TripPage({ id }: { id: string }) {
         <div className={clsx(styles.plan, { [styles.hiddenOnMobile]: view !== 'plan' })}>
           {days.length > 1 && <DayTabs days={days} value={focusDay} label="일정에서 볼 일자" onChange={setFocusDay} />}
           <Planner folder={folder} focusDay={focusDay} />
-          {folder.places.length === 0 && (
+          {canEdit && folder.places.length === 0 && (
             <button type="button" className={styles.emptyAdd} onClick={() => setDrawerOpen(true)}>
               <Plus size={16} /> 장소 담기
             </button>
@@ -83,12 +81,12 @@ export function TripPage({ id }: { id: string }) {
         <button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}>
           <MapIcon size={18} /> 지도
         </button>
-        <button type="button" aria-haspopup="dialog" onClick={() => setDrawerOpen(true)}>
+        <button type="button" aria-haspopup="dialog" disabled={!canEdit} onClick={() => setDrawerOpen(true)}>
           <Plus size={18} /> 장소 담기
         </button>
       </nav>
 
-      <PlacesDrawer folder={folder} open={drawerOpen} onOpenChange={setDrawerOpen} />
+      <PlacesDrawer folder={folder} open={canEdit && drawerOpen} onOpenChange={setDrawerOpen} />
     </>
   );
 }

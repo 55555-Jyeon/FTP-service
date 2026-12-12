@@ -1,6 +1,7 @@
 import { ArrowLeft, BedDouble, Plane, Plus } from 'lucide-react';
 import { TRIPS_HASH, tripInfoHash } from '../../lib/route';
 import { flightSummary, tripPeriod } from '../../lib/summary';
+import { useCanEdit } from '../../store/usePlaceStore';
 import type { Folder } from '../../types';
 import styles from './style.module.scss';
 
@@ -12,6 +13,7 @@ interface PlanHeaderProps {
 /** 계획 화면 머리: 여행 이름과 예약 정보 한 줄 요약. 요약을 누르면 예약 정보로 간다 */
 export function PlanHeader({ folder, onAddPlaces }: PlanHeaderProps) {
   const { trip, lodging } = folder;
+  const canEdit = useCanEdit(folder.id);
   const infoHref = tripInfoHash(folder.id);
   return (
     <div className={styles.head}>
@@ -33,9 +35,11 @@ export function PlanHeader({ folder, onAddPlaces }: PlanHeaderProps) {
           예약 정보
         </a>
       </div>
-      <button type="button" className={styles.add} onClick={onAddPlaces}>
-        <Plus size={16} /> 장소 담기
-      </button>
+      {canEdit && (
+        <button type="button" className={styles.add} onClick={onAddPlaces}>
+          <Plus size={16} /> 장소 담기
+        </button>
+      )}
     </div>
   );
 }
